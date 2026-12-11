@@ -1,4 +1,15 @@
-# Sidequest v0.1.8
+# Sidequest v0.1.9
+
+## v0.1.9 — Nearby Adventures
+- Optional nearby place discovery from Explore using Android foreground approximate location permission only; no precise or background location permission.
+- Explicit Find places action sends a rounded 0.1-degree area and normal network connection metadata to the Private.coffee Overpass API. No account or API key. Results are memory-only and cleared when leaving the feature/backgrounding the activity; searches are rate limited within the screen.
+- Named parks, gardens, public sports areas, libraries, museums and galleries from OpenStreetMap. Excludes explicitly restricted or fee-tagged entries; access, opening hours, suitability, costs and distance remain unverified. No navigation or real-time event listings.
+- Generate a generic activity for a selected venue category. Stable nearby1 quest IDs persist like existing quests, but the selected venue name and coordinates are not stored in history or backups.
+- Original offline modes, profile and saved data remain available without permission or internet.
+- Map data © OpenStreetMap contributors (ODbL): https://www.openstreetmap.org/copyright. Provider: https://overpass.private.coffee/api/interpreter. Public service availability is not guaranteed. Verify provider terms before wider distribution.
+- Three new JVM tests for area rounding, filtering and stable activity IDs. v0.1.8 build passed; v0.1.9 CI and physical device/network verification pending.
+
+
 
 ## v0.1.8 — Real World Adventures
 - Real-world expedition generator (gen3): 37 activity families, including 31 outdoor and 6 indoor alternatives, 12,728 objective combinations. Outdoor choices favor actual observation, scavenger hunts, colors, shapes, scenery photography, public landmarks and willing-friend co-op. Three-stage expeditions use distinct targets; time and supply filters apply to the entire expedition.

@@ -239,6 +239,7 @@ private fun Sidequest(vm:SidequestViewModel) {
                 }
                 Tab.CATEGORIES -> {
                     Heading("Explore the world", "Real-world missions and creative alternatives.")
+                    NearbyAdventures(active==null&&!vm.busy){q->show(q);tab=Tab.QUESTS}
                     Category.entries.chunked(2).forEach { pair ->
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                             pair.forEach { c -> CategoryTile(c,Modifier.weight(1f).fillMaxHeight()) { pickCategory(c) } }
@@ -252,7 +253,7 @@ private fun Sidequest(vm:SidequestViewModel) {
                 Tab.HISTORY -> Unit
                 Tab.PROFILE -> {
                     PlayerProfile(p){id->if(id==null || id in Collectibles.earned(p))update(p.copy(equippedCollectible=id))}
-                    Panel { Text("Offline by design",fontWeight=FontWeight.Bold); Text("${GameModes.totalCount} procedural variations · ${p.seen.size} discovered",color=Purple,fontSize=13.sp); Text("No account, tracking, ads or internet permission. Your progress lives on this device.",color=Muted); Text("Sidequest · v0.1.8",fontSize=12.sp,color=Muted) }
+                    Panel { Text("Offline by design",fontWeight=FontWeight.Bold); Text("${GameModes.totalCount} procedural variations · ${p.seen.size} discovered",color=Purple,fontSize=13.sp); Text("No account, ads or background location tracking. Your progress lives on this device. Nearby discovery is optional and online.",color=Muted); Text("Sidequest · v0.1.9",fontSize=12.sp,color=Muted) }
                     Panel{
                         Text("Local backup",fontWeight=FontWeight.Bold)
                         Text("Keep a private copy of your profile, quest history and collectibles before switching devices or reinstalling.",color=Muted,fontSize=13.sp)
@@ -446,7 +447,7 @@ private fun categoryIcon(c: Category): ImageVector = when(c) {
 }
 
 @Composable private fun LibraryScreen(p:Progress,quests:List<Quest>,canOpen:Boolean,favoriteOnly:Boolean,onTab:(Boolean)->Unit,onOpen:(Quest)->Unit,onRemove:(Quest)->Unit){
-    val favorites=remember(p.favorites,quests){p.favorites.mapNotNull{id->quests.find{it.id==id}?:ExpeditionEngine.resolve(id)?:SmartQuestEngine.resolve(id)?:ProceduralEngine.resolve(id)}}
+    val favorites=remember(p.favorites,quests){p.favorites.mapNotNull{id->quests.find{it.id==id}?:NearbyActivities.resolve(id)?:ExpeditionEngine.resolve(id)?:SmartQuestEngine.resolve(id)?:ProceduralEngine.resolve(id)}}
     val formatter=remember{DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT)}
     LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(14.dp),contentPadding=PaddingValues(bottom=12.dp)){
         item{Heading("Your library","Keep the good ones.")}

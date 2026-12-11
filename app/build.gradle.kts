@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 android {
     namespace = "com.korv.sidequest"
     compileSdk = 35
-    defaultConfig { applicationId = "com.korv.sidequest"; minSdk = 26; targetSdk = 35; versionCode = 9; versionName = "0.1.8"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
+    defaultConfig { applicationId = "com.korv.sidequest"; minSdk = 26; targetSdk = 35; versionCode = 10; versionName = "0.1.9"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
     val signingPath = System.getenv("SIDEQUEST_KEYSTORE")
     if (!signingPath.isNullOrBlank()) {
         signingConfigs.getByName("debug") {

@@ -91,7 +91,7 @@ internal class SidequestViewModel(application:Application):AndroidViewModel(appl
         }
     }
     fun resolve(id:String?,library:List<Quest> = builtIn+GameModes.bonusQuests+progress.value.custom):Quest? =
-        library.find{it.id==id}?:ExpeditionEngine.resolve(id)?:SmartQuestEngine.resolve(id)?:ProceduralEngine.resolve(id)
+        library.find{it.id==id}?:NearbyActivities.resolve(id)?:ExpeditionEngine.resolve(id)?:SmartQuestEngine.resolve(id)?:ProceduralEngine.resolve(id)
     fun accept(id:String){val p=progress.value;if(!busy&&!generating&&p.activeId==null&&p.displayedId==id&&resolve(id)!=null&&(p.mode!=PlayMode.MYSTERY||p.mysteryRevealed))update(p.copy(activeId=id,checkedSteps=emptySet()))}
     fun toggleStep(id:String,index:Int){
         val p=progress.value
