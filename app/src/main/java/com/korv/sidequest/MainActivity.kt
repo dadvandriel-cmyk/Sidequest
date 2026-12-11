@@ -71,14 +71,14 @@ class MainActivity : ComponentActivity() {
         setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Purple, onPrimary = Background, secondary = Purple, background = Background, onBackground = White, surface = Surface, onSurface = White, surfaceVariant = Elevated, onSurfaceVariant = Muted, outline = Outline)) { Sidequest(store) } }
     }
 }
-private enum class Tab(val label: String, val icon: ImageVector) { QUESTS("Play", Icons.Default.AutoAwesome), CATEGORIES("Explore", Icons.Default.GridView), HISTORY("Library", Icons.Default.Bookmarks), PROFILE("Stats", Icons.Default.BarChart) }
+private enum class Tab(val label: String, val icon: ImageVector) { QUESTS("Play", Icons.Default.AutoAwesome), CATEGORIES("Explore", Icons.Default.GridView), HISTORY("Library", Icons.Default.Bookmarks), PROFILE("Profile", Icons.Default.Person) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Sidequest(store: QuestStore) {
     var p by remember { mutableStateOf(store.load()) }
     val quests = remember(p.custom) { store.builtIn + GameModes.bonusQuests + p.custom }
-    fun resolve(id: String?): Quest? = quests.find { it.id == id } ?: ProceduralEngine.resolve(id)
+    fun resolve(id: String?): Quest? = quests.find { it.id == id } ?: SmartQuestEngine.resolve(id) ?: ProceduralEngine.resolve(id)
     val initial = remember { resolve(p.activeId) ?: if(p.adventureChoice || (p.mode==PlayMode.ROULETTE && p.displayedId==null)) null else resolve(p.displayedId) ?: GameModes.draw(quests,p.mode,if(p.mode==PlayMode.ADVENTURE) p.filters.copy(category=p.adventureCategory?:p.filters.category) else p.filters,p.seen,p.recent,null,p.ratings) }
     var currentId by remember { mutableStateOf(initial?.id) }
     val current = resolve(currentId)
@@ -134,10 +134,11 @@ private fun Sidequest(store: QuestStore) {
     fun finish(q: Quest, completed: Boolean) {
         if (p.activeId != q.id) return
         val reward = if (completed) q.xp else 0
-        val record = Record(q.id,q.title,q.category,if(completed) "Completed" else "Skipped",reward,System.currentTimeMillis())
         val advancing=p.mode==PlayMode.ADVENTURE && completed
         val ended=advancing && p.adventureStep==GameModes.adventureLength
         val choosing=advancing && !ended
+        val before=p
+        val record = Record(q.id,q.title,q.category,if(completed) "Completed" else "Skipped",reward,System.currentTimeMillis(),p.mode,ended)
         update(p.copy(
             xp=p.xp+reward,history=listOf(record)+p.history,recent=(listOf(q.id)+p.recent).distinct().take(50),
             activeId=null,displayedId=null,mysteryRevealed=false,
@@ -146,9 +147,11 @@ private fun Sidequest(store: QuestStore) {
             adventureCategory=if(advancing)null else p.adventureCategory
         ))
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        val unlocked=if(completed)Collectibles.newlyEarned(before,p) else emptyList()
         if(completed) scope.launch {
             snackbars.currentSnackbarData?.dismiss()
-            snackbars.showSnackbar(if(ended) "Adventure complete! Three chapters finished." else "Quest complete! +$reward XP",duration=SnackbarDuration.Short)
+            val message=when{unlocked.isNotEmpty()->"Unlocked: "+unlocked.first().name+if(unlocked.size>1)" +${unlocked.size-1} more" else "";ended->"Adventure complete! Three chapters finished.";else->"Quest complete! +$reward XP"}
+            snackbars.showSnackbar(message,duration=SnackbarDuration.Short)
         }
         if(choosing){currentId=null;return}
         draw()
@@ -182,7 +185,7 @@ private fun Sidequest(store: QuestStore) {
                     if (active==null && !p.adventureChoice && p.mode!=PlayMode.ROULETTE) {
                         FlowFilterRow(p.filters) { applyFilters(it) }
                         val effective=GameModes.filters(p.mode,if(p.mode==PlayMode.ADVENTURE) p.filters.copy(category=p.adventureCategory?:p.filters.category) else p.filters)
-                        val count=ProceduralEngine.count(effective)+ProceduralEngine.classicEligible(quests.filter{GameModes.modeAllows(it,p.mode)},effective).size
+                        val count=GameModes.count(quests,p.mode,effective)
                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) { Icon(Icons.Default.AllInclusive,null,tint=Muted,modifier=Modifier.size(16.dp)); Text(when(p.mode){PlayMode.PARTY->"Local play · invite a willing friend";PlayMode.QUICK->"1–5 minutes · $count quests";PlayMode.LAZY->"Indoor · low energy · solo";PlayMode.ADVENTURE->p.adventureCategory?.let{"Chapter choice: ${it.label}"}?:"$count possible quests";else->"$count possible quests"},fontSize=12.sp,color=Muted,modifier=Modifier.weight(1f)); if(p.filters.copy(category=null)!=Filters()) TextButton(onClick={applyFilters(Filters(category=p.filters.category))}) { Text("Clear filters",fontSize=12.sp) } }
                     }
                     if(active==null && p.adventureChoice && p.mode==PlayMode.ADVENTURE){
@@ -226,10 +229,8 @@ private fun Sidequest(store: QuestStore) {
                     }
                 }
                 Tab.PROFILE -> {
-                    Heading("The collection", "Just for fun. No goals or streaks.")
-                    LevelCard(p)
-                    StatsDashboard(p)
-                    Panel { Text("Offline by design",fontWeight=FontWeight.Bold); Text("${ProceduralEngine.totalCount} procedural variations · ${p.seen.size} discovered",color=Purple,fontSize=13.sp); Text("No account, tracking, ads or internet permission. Your progress lives on this device.",color=Muted); Text("Sidequest · v0.1.5",fontSize=12.sp,color=Muted) }
+                    PlayerProfile(p){id->if(id==null || id in Collectibles.earned(p))update(p.copy(equippedCollectible=id))}
+                    Panel { Text("Offline by design",fontWeight=FontWeight.Bold); Text("${GameModes.totalCount} procedural variations · ${p.seen.size} discovered",color=Purple,fontSize=13.sp); Text("No account, tracking, ads or internet permission. Your progress lives on this device.",color=Muted); Text("Sidequest · v0.1.6",fontSize=12.sp,color=Muted) }
                     OutlinedButton(onClick={confirmReset=true},modifier=Modifier.fillMaxWidth()) { Text("Reset progress") }
                 }
             }
@@ -241,7 +242,7 @@ private fun Sidequest(store: QuestStore) {
     if(modeOpen) ModeSheet(p.mode,{modeOpen=false},{selectMode(it)})
     if(filterOpen) FilterDialog(p.filters,{filterOpen=false},{applyFilters(it)})
     if(customOpen) CustomDialog({customOpen=false}) { q -> update(p.copy(custom=p.custom+q)); customOpen=false }
-    if(confirmReset) AlertDialog(onDismissRequest={confirmReset=false},title={Text("Reset progress?")},text={Text("XP, history, favorites, preferences, seen quests and the active quest will be cleared. Your custom quests will stay.")},confirmButton={TextButton(onClick={update(Progress(custom=p.custom));currentId=null;draw(Filters());confirmReset=false}){Text("Reset")}},dismissButton={TextButton(onClick={confirmReset=false}){Text("Cancel")}})
+    if(confirmReset) AlertDialog(onDismissRequest={confirmReset=false},title={Text("Reset progress?")},text={Text("XP, history, collectibles, equipped title, favorites, preferences, seen quests and the active quest will be cleared. Your custom quests will stay.")},confirmButton={TextButton(onClick={update(Progress(custom=p.custom));currentId=null;draw(Filters());confirmReset=false}){Text("Reset")}},dismissButton={TextButton(onClick={confirmReset=false}){Text("Cancel")}})
 }
 @Composable private fun NavItem(t:Tab,selected:Boolean,modifier:Modifier,onClick:()->Unit) {
     val fill by animateColorAsState(if(selected) Color(0xFF302448) else Color.Transparent,tween(220),label="nav fill")

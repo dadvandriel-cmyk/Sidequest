@@ -1,4 +1,14 @@
-# Sidequest v0.1.5
+# Sidequest v0.1.6
+
+## v0.1.6 — Infinite Remix & Player Profile
+- 36 additional activity families; new gen2 content has 15,552 single variations and 20,901,888 compatible two-part chains. Combined with the original 66,560 gen1 variations, the catalog has 20,984,000 procedural variations plus 132 handcrafted quests. These are finite combinations, not 20 million distinct base activity concepts.
+- Novelty-aware candidate sampling weighs mood, ratings, recent categories, activity families and repeated subjects. Exact seen IDs remain persistent. If compatible fresh options are exhausted, the original generator or older variants can be reused. No random ID inflation.
+- Two-part remixes pair distinct families with matching category, supplies, environment, energy and company; time filters apply to the sum of both activities.
+- Player Profile replaces the Stats navigation destination. Overview, Collection and Stats sections contain level, XP, unlocked cosmetics, favorites, discoveries, and the previous analytics dashboard.
+- 18 deterministic collectibles with equipable icons/titles, unlocked from ordinary completed quest history, category variety, game modes and adventure completion. No purchases, loot boxes, streaks or daily targets.
+- Existing history, XP, favorites, gen1 IDs and custom quests remain compatible. Older history can earn general unlocks; mode-specific achievements require records from v0.1.6 onward because old records did not store their mode.
+- Added eight regression tests covering generator counts, constraints, stable IDs, novelty and collectibles. v0.1.5 CI succeeded; v0.1.6 build/device verification pending.
+
 
 ## v0.1.5 — Game Modes
 - Play mode picker: Classic plus six new modes. Switch when no quest is active.
@@ -9,7 +19,7 @@
 - Party: local, opt-in multiplayer activities with six new handcrafted party quests and existing social templates. No matchmaking or network.
 - Lazy: indoor-compatible, low-energy, solo, single quests. Mode constraints take precedence over conflicting ordinary filters.
 - The selected mode, mystery reveal state, and adventure chapter/choice are persisted locally. Switching modes resets ordinary filters and unfinished adventure progress, without deleting completed history, XP, or favorites.
-- 66,560 procedural variations plus 132 handcrafted quests. Added six mode regression tests. v0.1.4 Android CI passed; v0.1.5 build/device testing pending.
+- 66,560 procedural variations plus 132 handcrafted quests. Added six mode regression tests. v0.1.4 Android CI passed; v0.1.5 CI passed; device testing was not performed.
 
 
 ## v0.1.4 — Stats dashboard
@@ -55,7 +65,7 @@ Life has optional objectives. A private, offline Android app for finding fun thi
 
 ## Get an APK (GitHub Actions)
 1. Open **Actions → Build Sidequest APK → Run workflow** (pushes to main/master also trigger it).
-2. When the run succeeds, open it and download the **Sidequest-v0.1.5-APK** artifact. Extract its ZIP and install `app-debug.apk` on Android. Only allow installation from a source you trust.
+2. When the run succeeds, open it and download the **Sidequest-v0.1.6-APK** artifact. Extract its ZIP and install `app-debug.apk` on Android. Only allow installation from a source you trust.
 
 ## Build locally
 Install JDK 17, Android SDK platform 35, build tools 35.0.0, and Gradle 8.9. Open the project in Android Studio or run `gradle :app:testDebugUnitTest :app:assembleDebug` from the root with ANDROID_HOME configured. APK: `app/build/outputs/apk/debug/app-debug.apk`.

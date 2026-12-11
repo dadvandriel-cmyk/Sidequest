@@ -38,21 +38,32 @@ object GameModes {
     fun choices(base:Filters,previous:Category?):List<Category> =
         if(base.category!=null)listOf(base.category) else Category.entries.filter{it!=previous}.ifEmpty{Category.entries}
     fun modeAllows(q:Quest,mode:PlayMode):Boolean = when(mode){
-        PlayMode.PARTY->q.company==Company.SOCIAL && !q.custom && (q.id.startsWith("gen1:") || q.id.startsWith("party-"))
+        PlayMode.PARTY->q.company==Company.SOCIAL && !q.custom && (q.id.startsWith("gen1:") || q.id.startsWith("gen2:") || q.id.startsWith("party-"))
         PlayMode.LAZY->q.place!=Place.OUTDOOR && q.energy==Energy.LOW && q.company==Company.SOLO && !q.custom
         else->true
+    }
+    val totalCount:Long get()=ProceduralEngine.totalCount.toLong()+SmartQuestEngine.totalCount
+    fun count(library:List<Quest>,mode:PlayMode,base:Filters):Long {
+        val f=filters(mode,base)
+        return SmartQuestEngine.count(f)+ProceduralEngine.count(f)+ProceduralEngine.classicEligible(library.filter{modeAllows(it,mode)},f).size
     }
     fun draw(library:List<Quest>,mode:PlayMode,base:Filters,seen:Set<String>,recent:List<String>,current:String?,ratings:Map<String,Int>,random:Random=Random.Default):Quest? {
         val f=filters(mode,base)
         val allowed=library.filter{modeAllows(it,mode)}
         val freshQuick=allowed.filter{it.id.startsWith("quick-") && it.id !in seen && it.id!=current && QuestEngine.eligible(listOf(it),f).isNotEmpty()}
         if(mode==PlayMode.QUICK && f.supplies==null && freshQuick.isNotEmpty() && random.nextInt(3)==0) return freshQuick.random(random)
-        val q=ProceduralEngine.draw(allowed,f,seen,recent,current,ratings,random)
-        return q?.takeIf{modeAllows(it,mode)}
+        // Keep the original engine and handcrafted content in rotation.
+        if(f.format!=Format.CLASSIC && random.nextInt(5)!=0) {
+            SmartQuestEngine.draw(f,seen,recent,current,ratings,random)?.takeIf{modeAllows(it,mode)}?.let{return it}
+        }
+        val q=ProceduralEngine.draw(allowed,f,seen,recent,current,ratings,random)?.takeIf{modeAllows(it,mode)}
+        if(q!=null && q.id !in seen && q.id!=current)return q
+        return SmartQuestEngine.draw(f,seen,recent,current,ratings,random)?.takeIf{modeAllows(it,mode)} ?: q
+            ?: SmartQuestEngine.draw(f,emptySet(),recent,current,ratings,random)?.takeIf{modeAllows(it,mode)}
     }
     fun available(library:List<Quest>,mode:PlayMode,base:Filters):List<Category> =
         Category.entries.filter { c ->
-            (base.category==null || base.category==c) && draw(library,mode,base.copy(category=c),emptySet(),emptyList(),null,emptyMap(),Random(3))!=null
+            (base.category==null || base.category==c) && count(library,mode,base.copy(category=c))>0L
         }
     fun nextAdventureOptions(library:List<Quest>,base:Filters,previous:Category?):List<Category> {
         val candidates=available(library,PlayMode.ADVENTURE,base)
