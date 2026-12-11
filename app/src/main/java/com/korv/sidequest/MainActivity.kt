@@ -183,10 +183,8 @@ private fun Sidequest(store: QuestStore) {
                 Tab.PROFILE -> {
                     Heading("The collection", "Just for fun. No goals or streaks.")
                     LevelCard(p)
-                    Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) { Stat("Completed",p.history.count{it.status=="Completed"}.toString(),Modifier.weight(1f)); Stat("Favorites",p.favorites.size.toString(),Modifier.weight(1f)) }
-                    Heading("Quest collection", "Completed missions by category.")
-                    Category.entries.forEach { c -> Panel { Row(verticalAlignment=Alignment.CenterVertically) { Text(c.symbol,color=Purple,fontSize=22.sp); Spacer(Modifier.width(12.dp)); Text(c.label,modifier=Modifier.weight(1f)); Text(p.history.count{it.category==c && it.status=="Completed"}.toString(),color=Purple) } } }
-                    Panel { Text("Offline by design",fontWeight=FontWeight.Bold); Text("${ProceduralEngine.totalCount} procedural variations · ${p.seen.size} discovered",color=Purple,fontSize=13.sp); Text("No account, tracking, ads or internet permission. Your progress lives on this device.",color=Muted); Text("Sidequest · v0.1.3",fontSize=12.sp,color=Muted) }
+                    StatsDashboard(p)
+                    Panel { Text("Offline by design",fontWeight=FontWeight.Bold); Text("${ProceduralEngine.totalCount} procedural variations · ${p.seen.size} discovered",color=Purple,fontSize=13.sp); Text("No account, tracking, ads or internet permission. Your progress lives on this device.",color=Muted); Text("Sidequest · v0.1.4",fontSize=12.sp,color=Muted) }
                     OutlinedButton(onClick={confirmReset=true},modifier=Modifier.fillMaxWidth()) { Text("Reset progress") }
                 }
             }

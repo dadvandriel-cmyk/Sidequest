@@ -1,4 +1,12 @@
-# Sidequest v0.1.3
+# Sidequest v0.1.4
+
+## v0.1.4 — Stats dashboard
+- 7-day, 30-day and all-time ranges; completed, XP earned, unique completed quests and active-day totals.
+- Stacked activity bars (complete/skip), cumulative XP area/line graph, outcome donut, category comparison bars and weekday/six-hour activity heatmap.
+- Most replayed quests and separate lifetime discovery/saved totals.
+- Existing history is the sole data source; no new tracking or permissions, no streaks or goals. Recorded timestamps indicate decisions, not actual duration. All-time charts use at most eight date buckets and 30-day charts use five-day buckets.
+- Added deterministic tests for empty history, local date boundaries, aggregation, skipped outcomes and all-time bucketing.
+- v0.1.3 CI succeeded; v0.1.4 CI and device UI testing pending.
 
 ## v0.1.3 — Visual overhaul
 - A more expressive, illustrated quest card using native Compose drawing, with compact metadata, category icons and a dedicated reroll button.
@@ -6,7 +14,7 @@
 - New filter bottom sheet with scrollable controls and a persistent Apply button.
 - More consistent purple/charcoal color tokens, spacing, typography and corner radii.
 - No changes to the quest engine, saved data format or quest library. Existing progress remains compatible when installed with the same signing key.
-- v0.1.2 CI unit tests and APK compilation succeeded. v0.1.3 Android build and device checks are pending.
+- v0.1.2 CI unit tests and APK compilation succeeded. v0.1.3 Android CI passed; device checks were not performed.
 
 Life has optional objectives. A private, offline Android app for finding fun things to do in real life.
 
@@ -35,7 +43,7 @@ Life has optional objectives. A private, offline Android app for finding fun thi
 
 ## Get an APK (GitHub Actions)
 1. Open **Actions → Build Sidequest APK → Run workflow** (pushes to main/master also trigger it).
-2. When the run succeeds, open it and download the **Sidequest-v0.1.3-APK** artifact. Extract its ZIP and install `app-debug.apk` on Android. Only allow installation from a source you trust.
+2. When the run succeeds, open it and download the **Sidequest-v0.1.4-APK** artifact. Extract its ZIP and install `app-debug.apk` on Android. Only allow installation from a source you trust.
 
 ## Build locally
 Install JDK 17, Android SDK platform 35, build tools 35.0.0, and Gradle 8.9. Open the project in Android Studio or run `gradle :app:testDebugUnitTest :app:assembleDebug` from the root with ANDROID_HOME configured. APK: `app/build/outputs/apk/debug/app-debug.apk`.
