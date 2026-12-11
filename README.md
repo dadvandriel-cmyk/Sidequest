@@ -1,4 +1,12 @@
-# Sidequest v0.1.2
+# Sidequest v0.1.3
+
+## v0.1.3 — Visual overhaul
+- A more expressive, illustrated quest card using native Compose drawing, with compact metadata, category icons and a dedicated reroll button.
+- Two-column category browsing, animated press states, redesigned navigation and a segmented library with empty states.
+- New filter bottom sheet with scrollable controls and a persistent Apply button.
+- More consistent purple/charcoal color tokens, spacing, typography and corner radii.
+- No changes to the quest engine, saved data format or quest library. Existing progress remains compatible when installed with the same signing key.
+- v0.1.2 CI unit tests and APK compilation succeeded. v0.1.3 Android build and device checks are pending.
 
 Life has optional objectives. A private, offline Android app for finding fun things to do in real life.
 
@@ -7,7 +15,7 @@ Life has optional objectives. A private, offline Android app for finding fun thi
 - Simplified home screen, horizontal category chips, compact filter controls and quest-focused cards. XP and levels are optional game-like stats, not goals or streaks.
 - Added animated tab transitions, quest reveals, category selection, favorite changes, XP updates, level bars, spring button presses and completion feedback. No constantly running decorative animations.
 - Existing XP, history and custom quests are retained by the local data migration. Legacy growth history and custom quests are labeled Random; obsolete built-in/generated favorites and active/displayed IDs are retired rather than silently reused for different activities.
-- New release Android build and device UI testing are pending until the workflow runs.
+- The v0.1.2 Android CI build passed; device UI testing was not performed.
 
 ## Infinite Quest engine
 - 26 curated procedural templates × 20 subjects × 8 approaches × 8 twists × 2 formats = **66,560 possible variations** (33,280 single quests and 33,280 chains). These are variations, not 66,560 completely unrelated concepts. 120 handcrafted quests are available, including 20 new mini games replacing the original growth quests.
@@ -27,7 +35,7 @@ Life has optional objectives. A private, offline Android app for finding fun thi
 
 ## Get an APK (GitHub Actions)
 1. Open **Actions → Build Sidequest APK → Run workflow** (pushes to main/master also trigger it).
-2. When the run succeeds, open it and download the **Sidequest-v0.1.2-APK** artifact. Extract its ZIP and install `app-debug.apk` on Android. Only allow installation from a source you trust.
+2. When the run succeeds, open it and download the **Sidequest-v0.1.3-APK** artifact. Extract its ZIP and install `app-debug.apk` on Android. Only allow installation from a source you trust.
 
 ## Build locally
 Install JDK 17, Android SDK platform 35, build tools 35.0.0, and Gradle 8.9. Open the project in Android Studio or run `gradle :app:testDebugUnitTest :app:assembleDebug` from the root with ANDROID_HOME configured. APK: `app/build/outputs/apk/debug/app-debug.apk`.
