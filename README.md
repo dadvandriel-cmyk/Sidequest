@@ -1,4 +1,17 @@
-# Sidequest v0.1.6
+# Sidequest v0.1.7
+
+## v0.1.7 — Engineering & Reliability
+- Local SQLite database with transactional state, incremental history and seen-ID storage. Legacy SharedPreferences migrate once; the original save remains untouched. Invalid individual legacy records are skipped and reported. Unreadable root data is not silently reset.
+- Lifecycle-aware ViewModel, asynchronous initialization, background quest generation, serialized IO writes and visible retry states. Quest generation results are invalidated on mode/filter changes. History and saved quests render via LazyColumn.
+- Profile backup export/import using Android's system document picker. Imports validate version and record structure and replace current progress only after confirmation and successful transaction. JSON backups contain private activity data and should be kept private.
+- Mode-specific filter constraints are visible instead of silently selectable. No accounts, network permission, cloud features or changes to stable gen1/gen2 quest IDs.
+- Added seven JVM codec regression tests and two Android database instrumentation tests. CI compiles Android tests; execution requires an emulator/device. v0.1.6 CI passed; v0.1.7 validation pending.
+- SQLiteOpenHelper was chosen for this release rather than Room to minimize dependency and migration risk.
+
+### Stable APK signing
+CI supports an optional persistent signing key via four GitHub Actions repository secrets: SIDEQUEST_KEYSTORE_B64, SIDEQUEST_STORE_PASSWORD, SIDEQUEST_KEY_ALIAS, SIDEQUEST_KEY_PASSWORD. A base64-encoded keystore must be kept in the secret store, never committed to source. Keep a private offline copy of the keystore and credentials. The key must remain the same for every subsequent APK update. Do not share credentials in chat.
+If these secrets are not configured, CI builds with its default debug key and emits a warning. A new signing key cannot upgrade an APK signed by a different key. Do not uninstall a previous installation if it contains valuable unexported progress; the original signing key is necessary for an in-place migration. Once this version is installed, export a private backup before any reinstall.
+
 
 ## v0.1.6 — Infinite Remix & Player Profile
 - 36 additional activity families; new gen2 content has 15,552 single variations and 20,901,888 compatible two-part chains. Combined with the original 66,560 gen1 variations, the catalog has 20,984,000 procedural variations plus 132 handcrafted quests. These are finite combinations, not 20 million distinct base activity concepts.
@@ -7,7 +20,7 @@
 - Player Profile replaces the Stats navigation destination. Overview, Collection and Stats sections contain level, XP, unlocked cosmetics, favorites, discoveries, and the previous analytics dashboard.
 - 18 deterministic collectibles with equipable icons/titles, unlocked from ordinary completed quest history, category variety, game modes and adventure completion. No purchases, loot boxes, streaks or daily targets.
 - Existing history, XP, favorites, gen1 IDs and custom quests remain compatible. Older history can earn general unlocks; mode-specific achievements require records from v0.1.6 onward because old records did not store their mode.
-- Added eight regression tests covering generator counts, constraints, stable IDs, novelty and collectibles. v0.1.5 CI succeeded; v0.1.6 build/device verification pending.
+- Added eight regression tests covering generator counts, constraints, stable IDs, novelty and collectibles. v0.1.5 CI succeeded; v0.1.6 CI passed; device testing was not performed.
 
 
 ## v0.1.5 — Game Modes
@@ -61,11 +74,11 @@ Life has optional objectives. A private, offline Android app for finding fun thi
 - Accept, complete or skip quests; persistent XP, levels and titles.
 - History, favorites, custom quests, and a progress reset that preserves custom quests.
 - Black, charcoal and purple UI, animated quest transitions, haptics, and custom launcher icon.
-- Native Kotlin/Jetpack Compose; JSON quest library and local SharedPreferences persistence. No network permission, account or API keys.
+- Native Kotlin/Jetpack Compose; JSON quest library and local SQLite persistence (legacy SharedPreferences migrated). No network permission, account or API keys.
 
 ## Get an APK (GitHub Actions)
 1. Open **Actions → Build Sidequest APK → Run workflow** (pushes to main/master also trigger it).
-2. When the run succeeds, open it and download the **Sidequest-v0.1.6-APK** artifact. Extract its ZIP and install `app-debug.apk` on Android. Only allow installation from a source you trust.
+2. When the run succeeds, open it and download the **Sidequest-v0.1.7-APK** artifact. Extract its ZIP and install `app-debug.apk` on Android. Only allow installation from a source you trust.
 
 ## Build locally
 Install JDK 17, Android SDK platform 35, build tools 35.0.0, and Gradle 8.9. Open the project in Android Studio or run `gradle :app:testDebugUnitTest :app:assembleDebug` from the root with ANDROID_HOME configured. APK: `app/build/outputs/apk/debug/app-debug.apk`.

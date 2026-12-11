@@ -35,12 +35,30 @@ jobs:
           gradle-version: '8.9'
       - name: Test quest engine
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
-      - name: Build debug APK
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
+      - name: Build debug APK and compile Android tests
+        env:
+          SIDEQUEST_KEYSTORE_B64: ${{ secrets.SIDEQUEST_KEYSTORE_B64 }}
+          SIDEQUEST_STORE_PASSWORD: ${{ secrets.SIDEQUEST_STORE_PASSWORD }}
+          SIDEQUEST_KEY_ALIAS: ${{ secrets.SIDEQUEST_KEY_ALIAS }}
+          SIDEQUEST_KEY_PASSWORD: ${{ secrets.SIDEQUEST_KEY_PASSWORD }}
+        run: |
+          set -eu
+          if [ -n "$SIDEQUEST_KEYSTORE_B64" ]; then
+            test -n "$SIDEQUEST_STORE_PASSWORD"
+            test -n "$SIDEQUEST_KEY_ALIAS"
+            test -n "$SIDEQUEST_KEY_PASSWORD"
+            umask 077
+            export SIDEQUEST_KEYSTORE="$RUNNER_TEMP/sidequest-signing.jks"
+            trap 'rm -f "$SIDEQUEST_KEYSTORE"' EXIT
+            printf '%s' "$SIDEQUEST_KEYSTORE_B64" | base64 --decode > "$SIDEQUEST_KEYSTORE"
+          else
+            echo "::warning::Using runner-generated debug signing. APK upgrades may require reinstall; export a backup first."
+          fi
+          gradle --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: Sidequest-v0.1.6-APK
+          name: Sidequest-v0.1.7-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Upload test reports
