@@ -56,10 +56,10 @@ object ProceduralEngine {
         t("walk",Category.ADVENTURE,"Familiar explorer",outsideDetails,observationStyles,observationTwists,Place.OUTDOOR,Energy.MEDIUM,10,Supplies.NONE,"On an ordinary familiar permitted route, if allowed and conditions are safe, look for @. Skip if unavailable.","Recall another interesting detail before you finish."),
         t("map",Category.ADVENTURE,"Room cartographer",indoorDetails,observationStyles,observationTwists,Place.INDOOR,Energy.MEDIUM,10,Supplies.PAPER,"Sketch a simple map of a familiar room and mark @ if present.","Add a fictional place name to your map."),
         t("safari",Category.ADVENTURE,"Detail safari",outsideDetails,observationStyles,observationTwists,Place.OUTDOOR,Energy.LOW,5,Supplies.NONE,"From a safe permitted spot outdoors, notice @ without touching or disturbing anything. Skip if unavailable.","Describe one other detail nearby."),
-        t("teach",Category.GROWTH,"Tiny lesson",skills,learningStyles,learningTwists,Place.ANY,Energy.LOW,5,Supplies.NONE,"Give yourself a short practice lesson about @.","Try explaining the main idea again."),
-        t("notes",Category.GROWTH,"Curiosity notes",skills,learningStyles,learningTwists,Place.INDOOR,Energy.LOW,5,Supplies.PAPER,"Write three brief notes about @.","Circle the note you find most useful."),
-        t("organize",Category.GROWTH,"Small reset",objects,observationStyles,learningTwists,Place.INDOOR,Energy.MEDIUM,5,Supplies.OBJECTS,"If you own @, put it and two nearby small belongings where they belong. Otherwise choose a similar item.","Notice one useful change, then stop."),
-        t("explain",Category.GROWTH,"Explain it together",skills,learningStyles,learningTwists,Place.ANY,Energy.MEDIUM,5,Supplies.NONE,"If someone you know wants to join, take turns explaining @ or a similar topic you both know.","Share one interesting takeaway.",Company.SOCIAL),
+        t("wordgame",Category.GAMES,"Word roulette",objects,comicStyles,comicTwists,Place.ANY,Energy.LOW,5,Supplies.NONE,"Invent five funny names for @, then choose the best one without repeating a word.","Announce the winning name."),
+        t("doodleduel",Category.GAMES,"Doodle duel",abstract,creativeStyles,creativeTwists,Place.INDOOR,Energy.MEDIUM,5,Supplies.PAPER,"Draw two deliberately different tiny versions of @ and choose the funniest one.","Give the winner a ridiculous award."),
+        t("memorymatch",Category.GAMES,"Memory match",objects,comicStyles,comicTwists,Place.INDOOR,Energy.LOW,5,Supplies.OBJECTS,"Pick @ or a similar object and four other small items. Look at them, then look away and try naming them all.","Invent a game-show title for your round."),
+        t("charades",Category.GAMES,"Tiny charades",scenes,comicStyles,comicTwists,Place.ANY,Energy.MEDIUM,5,Supplies.NONE,"With someone you know who wants to join, act out @ using harmless gestures and let them guess.","Swap roles or make a fictional victory announcement.",Company.SOCIAL),
         t("brand",Category.CREATIVE,"Invent a brand",abstract,creativeStyles,creativeTwists,Place.ANY,Energy.LOW,5,Supplies.NONE,"Imagine a visual identity for @.","Pitch the idea in a single sentence."),
         t("lore",Category.CREATIVE,"Unnecessary lore",objects,creativeStyles,creativeTwists,Place.INDOOR,Energy.LOW,5,Supplies.OBJECTS,"Invent a fictional backstory for @.","Add a short scene from its imaginary history."),
         t("comic",Category.CREATIVE,"Three-panel comic",scenes,creativeStyles,creativeTwists,Place.INDOOR,Energy.MEDIUM,10,Supplies.PAPER,"Draw a tiny three-panel comic about @.","Give the comic a title."),
@@ -91,7 +91,7 @@ object ProceduralEngine {
         Mood.ENERGETIC -> if(q.energy != Energy.LOW) 5 else 0
         Mood.CREATIVE -> if(q.category == Category.CREATIVE) 5 else 0
         Mood.ADVENTUROUS -> if(q.category == Category.ADVENTURE) 5 else 0
-        Mood.BORED -> if(q.category in listOf(Category.FUN,Category.BULLSHIT,Category.RANDOM)) 3 else 0
+        Mood.BORED -> if(q.category in listOf(Category.FUN,Category.BULLSHIT,Category.RANDOM,Category.GAMES)) 3 else 0
         null -> 0
     }
     private fun weight(q: Quest, f: Filters, ratings: Map<String,Int>) = (6 + moodBonus(q,f.mood) + 2*(ratings[preferenceKey(q)] ?: 0).coerceIn(-2,2)).coerceAtLeast(1)

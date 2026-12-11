@@ -5,12 +5,25 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -22,6 +35,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -32,15 +48,16 @@ import androidx.compose.ui.unit.sp
 import java.text.DateFormat
 import java.util.Date
 import java.util.UUID
+import kotlinx.coroutines.launch
 
 private val Background = Color(0xFF0D0D10)
-private val Surface = Color(0xFF1B1922)
-private val Elevated = Color(0xFF292730)
+private val Surface = Color(0xFF19181E)
+private val Elevated = Color(0xFF24222B)
 private val Purple = Color(0xFFA78BFA)
 private val Primary = Color(0xFF7C3AED)
 private val Muted = Color(0xFFAAA7B5)
 private val White = Color(0xFFF3F0F9)
-private val Outline = Color(0xFF34303D)
+private val Outline = Color(0xFF2C2933)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,7 +67,7 @@ class MainActivity : ComponentActivity() {
         setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Purple, onPrimary = Background, secondary = Purple, background = Background, onBackground = White, surface = Surface, onSurface = White, surfaceVariant = Elevated, onSurfaceVariant = Muted, outline = Outline)) { Sidequest(store) } }
     }
 }
-private enum class Tab(val label: String, val icon: ImageVector) { QUESTS("Quests", Icons.Default.Home), CATEGORIES("Explore", Icons.Default.List), HISTORY("History", Icons.Default.DateRange), PROFILE("Profile", Icons.Default.Person) }
+private enum class Tab(val label: String, val icon: ImageVector) { QUESTS("Quests", Icons.Default.Home), CATEGORIES("Explore", Icons.Default.List), HISTORY("History", Icons.Default.DateRange), PROFILE("Stats", Icons.Default.Person) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,6 +89,8 @@ private fun Sidequest(store: QuestStore) {
     var confirmReset by remember { mutableStateOf(false) }
     var favoriteOnly by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
+    val snackbars = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     fun update(next: Progress) { p = next; store.save(next) }
     fun show(q: Quest?) {
         currentId=q?.id
@@ -94,6 +113,7 @@ private fun Sidequest(store: QuestStore) {
         val record = Record(q.id,q.title,q.category,if(completed) "Completed" else "Skipped",reward,System.currentTimeMillis())
         update(p.copy(xp=p.xp+reward,history=listOf(record)+p.history,recent=(listOf(q.id)+p.recent).distinct().take(50),activeId=null))
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (completed) scope.launch { snackbars.currentSnackbarData?.dismiss(); snackbars.showSnackbar("Quest complete! +$reward XP", duration = SnackbarDuration.Short) }
         draw()
     }
     fun toggleFavorite(q: Quest) { update(p.copy(favorites=if(q.id in p.favorites) p.favorites-q.id else p.favorites+q.id)) }
@@ -103,39 +123,35 @@ private fun Sidequest(store: QuestStore) {
         update(p.copy(ratings=p.ratings + (key to score)))
         if(p.activeId==null) draw()
     }
-    Scaffold(containerColor=Background, bottomBar={
+    Scaffold(containerColor=Background, snackbarHost={ SnackbarHost(snackbars) }, bottomBar={
         Surface(color=Background, modifier=Modifier.fillMaxWidth()) {
             Row(Modifier.navigationBarsPadding().padding(horizontal=16.dp,vertical=8.dp).fillMaxWidth().background(Surface,RoundedCornerShape(26.dp)).padding(4.dp), horizontalArrangement=Arrangement.SpaceEvenly) {
-                Tab.entries.forEach { t -> Column(Modifier.weight(1f).clipForNav(tab==t).clickable { tab=t }.padding(vertical=10.dp), horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                    Icon(t.icon, contentDescription=t.label, tint=if(tab==t) Purple else Muted, modifier=Modifier.size(22.dp)); Text(t.label,fontSize=11.sp,color=if(tab==t) Purple else Muted)
-                } }
+                Tab.entries.forEach { t -> NavItem(t, tab==t, Modifier.weight(1f)) { if(tab!=t) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); tab=t } } }
             }
         }
     }) { insets ->
-        Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=18.dp), verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.fillMaxSize().padding(insets).padding(horizontal=20.dp,vertical=12.dp), verticalArrangement=Arrangement.spacedBy(18.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Row { Text("side",fontSize=30.sp,fontWeight=FontWeight.Black); Text("quest.",fontSize=30.sp,fontWeight=FontWeight.Black,color=Purple) }; Text("LIFE HAS OPTIONAL OBJECTIVES",color=Muted,fontSize=10.sp,letterSpacing=1.6.sp) }
-                Box(Modifier.background(Elevated,RoundedCornerShape(18.dp)).padding(horizontal=12.dp,vertical=9.dp)) { Text("${p.xp} XP",color=Purple,fontWeight=FontWeight.Bold,fontSize=13.sp) }
+                Column(Modifier.weight(1f)) { Row { Text("side",fontSize=30.sp,fontWeight=FontWeight.Black); Text("quest.",fontSize=30.sp,fontWeight=FontWeight.Black,color=Purple) }; Text("Life has optional objectives.",color=Muted,fontSize=12.sp) }
+                Surface(color=Elevated,shape=RoundedCornerShape(18.dp)) { AnimatedContent(targetState=p.xp,transitionSpec={ (fadeIn(tween(160))+slideInVertically(tween(200)){it/2}) togetherWith (fadeOut(tween(100))+slideOutVertically(tween(180)){-it/2}) },label="xp") { xp -> Text("$xp XP",modifier=Modifier.padding(horizontal=12.dp,vertical=9.dp),color=Purple,fontWeight=FontWeight.Bold,fontSize=13.sp) } }
             }
-            when(tab) {
+            AnimatedContent(targetState=tab,modifier=Modifier.weight(1f).fillMaxWidth(),transitionSpec={ (fadeIn(tween(200))+slideInVertically(tween(240)){it/16}) togetherWith fadeOut(tween(100)) },label="screen") { screen ->
+              Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                when(screen) {
                 Tab.QUESTS -> {
-                    LevelCard(p)
-                    Row(verticalAlignment=Alignment.CenterVertically) { Text(if(active!=null) "Your active quest" else "Your next sidequest",fontSize=20.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f)); TextButton(onClick={filterOpen=true}) { Text("Filters",color=Purple) } }
+                    Row(verticalAlignment=Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(if(active!=null) "Quest in progress" else "What now?",fontSize=25.sp,fontWeight=FontWeight.Bold); Text(if(active!=null) "Do it for the plot." else "Pick a vibe or let fate decide.",color=Muted,fontSize=13.sp) }; IconButton(onClick={filterOpen=true}) { Icon(Icons.Default.Tune,"Quest filters",tint=Purple) } }
                     if (active==null) {
                         FlowFilterRow(p.filters) { applyFilters(it) }
-                        Text("${ProceduralEngine.count(p.filters) + ProceduralEngine.classicEligible(quests,p.filters).size} possible quests",fontSize=12.sp,color=Muted)
-                        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            FilterChip(p.filters.format==Format.CHAIN,{applyFilters(p.filters.copy(format=if(p.filters.format==Format.CHAIN)null else Format.CHAIN))},label={Text("Quest chains")})
-                            FilterChip(p.filters.format==Format.CLASSIC,{applyFilters(p.filters.copy(format=if(p.filters.format==Format.CLASSIC)null else Format.CLASSIC,supplies=null))},label={Text("Original quests")})
-                        }
+                        val count=ProceduralEngine.count(p.filters)+ProceduralEngine.classicEligible(quests,p.filters).size
+                        Row(verticalAlignment=Alignment.CenterVertically) { Text("$count possible quests",fontSize=12.sp,color=Muted,modifier=Modifier.weight(1f)); if(p.filters.copy(category=null)!=Filters()) TextButton(onClick={applyFilters(Filters(category=p.filters.category))}) { Text("Clear filters",fontSize=12.sp) } }
                     }
                     val shown=active ?: current
-                    AnimatedContent(targetState=shown,transitionSpec={fadeIn() togetherWith fadeOut()},label="quest") { q ->
+                    AnimatedContent(targetState=shown,transitionSpec={ (fadeIn(tween(230))+slideInVertically(tween(280)){it/10}+scaleIn(tween(280),initialScale=.97f)) togetherWith (fadeOut(tween(110))+slideOutVertically(tween(170)){-it/12}+scaleOut(tween(170),targetScale=.98f)) },label="quest") { q ->
                         if(q==null) Panel { Text("No matching quests",fontWeight=FontWeight.Bold); Text("Try changing your filters.",color=Muted); TextButton(onClick={applyFilters(Filters())}) { Text("Reset filters") } }
                         else QuestCard(q,q.id in p.favorites,active?.id==q.id,{toggleFavorite(q)},{ if(p.activeId==null && currentId==q.id) update(p.copy(activeId=q.id)) },{finish(q,true)},{finish(q,false)},{if(currentId==q.id && p.activeId==null) roll()},{if(currentId==q.id || p.activeId==q.id) rate(q,it)})
                     }
-                    if(active==null) OutlinedButton(onClick={applyFilters(Filters())},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)) { Text("✦  Chaos mode · surprise me") }
-                    Text("No rush. Skip anything that doesn't suit your situation.",color=Muted,fontSize=12.sp)
+                    if(active==null) TextButton(onClick={applyFilters(Filters())},modifier=Modifier.align(Alignment.CenterHorizontally)) { Icon(Icons.Default.Shuffle,null,modifier=Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Chaos mode") }
+                    Text("Not your vibe? Just reroll or skip.",color=Muted,fontSize=12.sp,modifier=Modifier.align(Alignment.CenterHorizontally))
                 }
                 Tab.CATEGORIES -> {
                     Heading("Pick your chaos", "Choose a category or create your own mission.")
@@ -159,47 +175,77 @@ private fun Sidequest(store: QuestStore) {
                     }
                 }
                 Tab.PROFILE -> {
-                    Heading("Your character", "Progress is optional. Curiosity is the point.")
+                    Heading("Your sidequest stats", "Just for fun. No goals or streaks.")
                     LevelCard(p)
                     Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) { Stat("Completed",p.history.count{it.status=="Completed"}.toString(),Modifier.weight(1f)); Stat("Favorites",p.favorites.size.toString(),Modifier.weight(1f)) }
-                    Heading("Category progress", "Completed missions by category.")
+                    Heading("Quest collection", "Completed missions by category.")
                     Category.entries.forEach { c -> Panel { Row(verticalAlignment=Alignment.CenterVertically) { Text(c.symbol,color=Purple,fontSize=22.sp); Spacer(Modifier.width(12.dp)); Text(c.label,modifier=Modifier.weight(1f)); Text(p.history.count{it.category==c && it.status=="Completed"}.toString(),color=Purple) } } }
-                    Panel { Text("Offline by design",fontWeight=FontWeight.Bold); Text("${ProceduralEngine.totalCount} procedural variations · ${p.seen.size} discovered",color=Purple,fontSize=13.sp); Text("No account, tracking, ads or internet permission. Your progress lives on this device.",color=Muted); Text("Sidequest · v0.1.1",fontSize=12.sp,color=Muted) }
+                    Panel { Text("Offline by design",fontWeight=FontWeight.Bold); Text("${ProceduralEngine.totalCount} procedural variations · ${p.seen.size} discovered",color=Purple,fontSize=13.sp); Text("No account, tracking, ads or internet permission. Your progress lives on this device.",color=Muted); Text("Sidequest · v0.1.2",fontSize=12.sp,color=Muted) }
                     OutlinedButton(onClick={confirmReset=true},modifier=Modifier.fillMaxWidth()) { Text("Reset progress") }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(8.dp))
+              }
+            }
         }
     }
     if(filterOpen) FilterDialog(p.filters,{filterOpen=false},{applyFilters(it)})
     if(customOpen) CustomDialog({customOpen=false}) { q -> update(p.copy(custom=p.custom+q)); customOpen=false }
     if(confirmReset) AlertDialog(onDismissRequest={confirmReset=false},title={Text("Reset progress?")},text={Text("XP, history, favorites, preferences, seen quests and the active quest will be cleared. Your custom quests will stay.")},confirmButton={TextButton(onClick={update(Progress(custom=p.custom));currentId=null;draw(Filters());confirmReset=false}){Text("Reset")}},dismissButton={TextButton(onClick={confirmReset=false}){Text("Cancel")}})
 }
-private fun Modifier.clipForNav(selected: Boolean)=if(selected) background(Color(0xFF302448),RoundedCornerShape(22.dp)) else this
+@Composable private fun NavItem(t:Tab,selected:Boolean,modifier:Modifier,onClick:()->Unit) {
+    val fill by animateColorAsState(if(selected) Color(0xFF302448) else Color.Transparent,tween(220),label="nav fill")
+    val tint by animateColorAsState(if(selected) Purple else Muted,tween(180),label="nav tint")
+    val scale by animateFloatAsState(if(selected) 1.10f else 1f,spring(dampingRatio=.7f,stiffness=450f),label="nav icon")
+    Column(modifier.clip(RoundedCornerShape(22.dp)).background(fill).selectable(selected=selected,role=Role.Tab,onClick=onClick).padding(vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        Icon(t.icon,t.label,tint=tint,modifier=Modifier.size(22.dp).graphicsLayer { scaleX=scale; scaleY=scale })
+        Text(t.label,fontSize=11.sp,color=tint)
+    }
+}
 @Composable private fun Panel(onClick: (() -> Unit)?=null, content: @Composable ColumnScope.()->Unit) {
-    Column(Modifier.fillMaxWidth().background(Surface,RoundedCornerShape(22.dp)).border(1.dp,Outline,RoundedCornerShape(22.dp)).then(if(onClick!=null)Modifier.clickable(onClick=onClick) else Modifier).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Surface).border(1.dp,Outline,RoundedCornerShape(22.dp)).then(if(onClick!=null)Modifier.clickable(onClick=onClick) else Modifier).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
 }
 @Composable private fun Heading(title:String,subtitle:String){Column(verticalArrangement=Arrangement.spacedBy(4.dp)){Text(title,fontSize=24.sp,fontWeight=FontWeight.Bold);Text(subtitle,color=Muted,fontSize=14.sp)}}
 @Composable private fun Symbol(symbol:String){Box(Modifier.size(48.dp).background(Color(0xFF302448),RoundedCornerShape(15.dp)),contentAlignment=Alignment.Center){Text(symbol,color=Purple,fontSize=25.sp,fontWeight=FontWeight.Bold)}}
-@Composable private fun PurpleButton(label:String,onClick:()->Unit){Button(onClick=onClick,modifier=Modifier.fillMaxWidth().height(52.dp),shape=RoundedCornerShape(16.dp),colors=ButtonDefaults.buttonColors(containerColor=Primary,contentColor=White)){Text(label,fontWeight=FontWeight.Bold,fontSize=15.sp)}}
-@Composable private fun LevelCard(p:Progress){Panel { Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("LEVEL ${QuestEngine.level(p.xp)}",color=Purple,fontSize=12.sp,letterSpacing=1.5.sp,fontWeight=FontWeight.Bold);Text(QuestEngine.title(p.xp),fontSize=17.sp,fontWeight=FontWeight.SemiBold)};Text("${p.xp%100}/100",color=Muted,fontSize=12.sp)};LinearProgressIndicator(progress={p.xp%100/100f},modifier=Modifier.fillMaxWidth().height(7.dp),color=Purple,trackColor=Elevated) }}
+@Composable private fun PurpleButton(label:String,onClick:()->Unit){
+    val interaction=remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if(pressed) .97f else 1f,spring(dampingRatio=.72f,stiffness=550f),label="button press")
+    Button(onClick=onClick,interactionSource=interaction,modifier=Modifier.fillMaxWidth().height(54.dp).graphicsLayer { scaleX=scale;scaleY=scale },shape=RoundedCornerShape(18.dp),colors=ButtonDefaults.buttonColors(containerColor=Primary,contentColor=White)){
+        Text(label,fontWeight=FontWeight.Bold,fontSize=15.sp)
+    }
+}
+@Composable private fun LevelCard(p:Progress){Panel { Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("LEVEL ${QuestEngine.level(p.xp)}",color=Purple,fontSize=12.sp,letterSpacing=1.5.sp,fontWeight=FontWeight.Bold);Text(QuestEngine.title(p.xp),fontSize=17.sp,fontWeight=FontWeight.SemiBold)};Text("${p.xp%100}/100",color=Muted,fontSize=12.sp)};val progress by animateFloatAsState(p.xp%100/100f,tween(350),label="level progress");LinearProgressIndicator(progress={progress},modifier=Modifier.fillMaxWidth().height(7.dp),color=Purple,trackColor=Elevated) }}
 @Composable private fun Stat(label:String,value:String,modifier:Modifier){Column(modifier.background(Surface,RoundedCornerShape(20.dp)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(value,fontSize=30.sp,color=Purple,fontWeight=FontWeight.Bold);Text(label,color=Muted,fontSize=13.sp)}}
 @Composable private fun QuestCard(q:Quest,favorite:Boolean,active:Boolean,onFavorite:()->Unit,onAccept:()->Unit,onComplete:()->Unit,onSkip:()->Unit,onReroll:()->Unit,onRate:(Boolean)->Unit){
-    Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF251A38),Surface,Surface)),RoundedCornerShape(28.dp)).border(1.dp,Color(0xFF433452),RoundedCornerShape(28.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
-        Row(verticalAlignment=Alignment.CenterVertically){Text(if(active)"ACTIVE QUEST" else q.category.label.uppercase(),color=Purple,letterSpacing=1.sp,fontSize=11.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));Text("+${q.xp} XP",color=Purple,fontSize=12.sp);IconButton(onClick=onFavorite){Icon(if(favorite)Icons.Default.Favorite else Icons.Default.FavoriteBorder,if(favorite)"Remove favorite" else "Add favorite",tint=Purple)}}
-        Text(if(q.id.startsWith("gen1:")) if(q.steps.isEmpty()) "GENERATED QUEST" else "GENERATED CHAIN · ${q.steps.size} STEPS" else if(q.custom) "CUSTOM QUEST" else "ORIGINAL QUEST",color=Muted,fontSize=10.sp,letterSpacing=1.sp)
-        Symbol(q.category.symbol);Text(q.title,fontSize=30.sp,lineHeight=34.sp,fontWeight=FontWeight.Bold);Text(q.description,fontSize=16.sp,lineHeight=24.sp,color=White)
+    val borderColor by animateColorAsState(if(active) Purple.copy(alpha=.65f) else Outline,tween(250),label="quest border")
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(Color(0xFF21192D),Surface,Surface))).border(1.dp,borderColor,RoundedCornerShape(28.dp)).animateContentSize(tween(250)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(13.dp)){
+        Row(verticalAlignment=Alignment.CenterVertically){Text(if(active)"ACTIVE QUEST" else q.category.label.uppercase(),color=Purple,letterSpacing=1.sp,fontSize=11.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));Text("+${q.xp} XP",color=Purple,fontSize=12.sp);IconButton(onClick=onFavorite){ AnimatedContent(targetState=favorite,transitionSpec={ (scaleIn(spring(dampingRatio=.55f,stiffness=500f),initialScale=.65f)+fadeIn(tween(150))) togetherWith (scaleOut(tween(100),targetScale=.7f)+fadeOut(tween(100))) },label="favorite"){ saved -> Icon(if(saved)Icons.Default.Favorite else Icons.Default.FavoriteBorder,if(saved)"Remove favorite" else "Add favorite",tint=Purple) } }}
+        if(q.steps.isNotEmpty()) Text("QUEST CHAIN · ${q.steps.size} STEPS",color=Muted,fontSize=11.sp,letterSpacing=.7.sp)
+        Symbol(q.category.symbol);Text(q.title,fontSize=27.sp,lineHeight=32.sp,fontWeight=FontWeight.Bold);Text(q.description,fontSize=16.sp,lineHeight=23.sp,color=White)
         q.steps.forEachIndexed { index,step -> Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) { Text("${index+1}.",color=Purple,fontWeight=FontWeight.Bold); Text(step,fontSize=15.sp,color=White,modifier=Modifier.weight(1f)) } }
-        Text("${q.minutes} min  •  ${q.place.label}  •  ${q.energy.label} energy",color=Muted,fontSize=12.sp);Text("${q.company.label}  •  ${if(q.paid)"May cost money" else "Free"}",color=Muted,fontSize=12.sp)
+        Text("${q.minutes} min  ·  ${q.place.label}  ·  ${q.company.label}${if(q.paid) "  ·  Paid" else ""}",color=Muted,fontSize=12.sp)
         if(active){PurpleButton("Complete quest",onComplete);OutlinedButton(onClick=onSkip,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)){Text("Skip quest")}} else {PurpleButton("Accept quest",onAccept);OutlinedButton(onClick=onReroll,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)){Text("↻  Reroll quest")}}
-        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            TextButton(onClick={onRate(true)},modifier=Modifier.weight(1f)){Text("More like this",fontSize=12.sp)}
-            TextButton(onClick={onRate(false)},modifier=Modifier.weight(1f)){Text("Less like this",fontSize=12.sp)}
+        if(!active) Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text("Your vibe?",fontSize=12.sp,color=Muted,modifier=Modifier.weight(1f))
+            IconButton(onClick={onRate(true)}){Icon(Icons.Default.ThumbUp,"More like this",tint=Muted,modifier=Modifier.size(19.dp))}
+            IconButton(onClick={onRate(false)}){Icon(Icons.Default.ThumbDown,"Less like this",tint=Muted,modifier=Modifier.size(19.dp))}
         }
     }
 }
-@OptIn(ExperimentalLayoutApi::class)
-@Composable private fun FlowFilterRow(f:Filters,onChange:(Filters)->Unit){FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){FilterChip(f.category==null,{onChange(f.copy(category=null))},label={Text("Any")});Category.entries.forEach{c->FilterChip(f.category==c,{onChange(f.copy(category=if(f.category==c)null else c))},label={Text(c.label)})}}}
+@Composable private fun FlowFilterRow(f:Filters,onChange:(Filters)->Unit){
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        QuestChip("Any",f.category==null){onChange(f.copy(category=null))}
+        Category.entries.forEach{c->QuestChip(c.label,f.category==c){onChange(f.copy(category=if(f.category==c)null else c))}}
+    }
+}
+@Composable private fun QuestChip(label:String,selected:Boolean,onClick:()->Unit){
+    val fill by animateColorAsState(if(selected) Color(0xFF34254C) else Surface,tween(180),label="chip")
+    val tint by animateColorAsState(if(selected) Purple else Muted,tween(180),label="chip text")
+    Box(Modifier.clip(RoundedCornerShape(50)).background(fill).selectable(selected=selected,role=Role.Button,onClick=onClick).heightIn(min=44.dp).padding(horizontal=15.dp,vertical=10.dp),contentAlignment=Alignment.Center){
+        Text(label,color=tint,fontSize=13.sp,fontWeight=FontWeight.Medium)
+    }
+}
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun <T> Choices(label:String,values:List<T>,selected:T?,display:(T)->String,onSelect:(T?)->Unit){Column{Text(label,fontWeight=FontWeight.Medium,color=White);FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){FilterChip(selected==null,{onSelect(null)},label={Text("Any")});values.forEach{v->FilterChip(selected==v,{onSelect(v)},label={Text(display(v))})}}}}
 @Composable private fun FilterDialog(initial:Filters,onDismiss:()->Unit,onApply:(Filters)->Unit){var f by remember{mutableStateOf(initial)};AlertDialog(onDismissRequest=onDismiss,title={Text("Quest filters")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){Choices("Mood (preference)",Mood.entries,f.mood,{it.label}){f=f.copy(mood=it)};Choices("Quest format",Format.entries,f.format,{it.label}){f=f.copy(format=it,supplies=if(it==Format.CLASSIC)null else f.supplies)};Choices("Available supplies",Supplies.entries,f.supplies,{it.label}){f=f.copy(supplies=it,format=if(it!=null && f.format==Format.CLASSIC)null else f.format)};Choices("Location",listOf(Place.INDOOR,Place.OUTDOOR),f.place,{it.label}){f=f.copy(place=it)};Choices("Maximum time",listOf(5,10,15,30,60),f.maxMinutes,{"$it min"}){f=f.copy(maxMinutes=it)};Choices("Energy",Energy.entries,f.energy,{it.label}){f=f.copy(energy=it)};Choices("Company",Company.entries,f.company,{it.label}){f=f.copy(company=it)};Row(verticalAlignment=Alignment.CenterVertically){Text("Free quests only",modifier=Modifier.weight(1f));Switch(f.freeOnly,{f=f.copy(freeOnly=it)})};TextButton(onClick={f=Filters()}){Text("Clear filters")}}},confirmButton={TextButton(onClick={onApply(f)}){Text("Apply")}},dismissButton={TextButton(onClick=onDismiss){Text("Cancel")}})}

@@ -12,6 +12,19 @@ class ProceduralEngineTest {
         assertEquals(33280,engine.count(Filters(format=Format.SINGLE)))
         assertEquals(0,engine.count(Filters(format=Format.CLASSIC)))
     }
+    @Test fun entertainmentCategoriesAndRetiredIds() {
+        assertFalse(Category.entries.any { it.name == "GROWTH" })
+        assertEquals(10240,engine.count(Filters(category=Category.GAMES)))
+        for (key in listOf("teach","notes","organize","explain")) {
+            assertNull(engine.resolve("gen1:$key:0:0"))
+        }
+        val random=Random(12)
+        repeat(100) {
+            val q=engine.draw(emptyList(),Filters(category=Category.GAMES),emptySet(),emptyList(),null,emptyMap(),random)!!
+            assertEquals(Category.GAMES,q.category)
+            assertEquals(q,engine.resolve(q.id))
+        }
+    }
     @Test fun noRepeatsAndStableIds() {
         val seen=mutableSetOf<String>(); val random=Random(42)
         repeat(3000) {

@@ -7,7 +7,7 @@ enum class Category(val label: String, val symbol: String, val description: Stri
     FUN("Fun shit", "☺", "For the plot."),
     BULLSHIT("Bullshit", "?", "Unnecessarily unserious."),
     ADVENTURE("Adventure", "◇", "See familiar places differently."),
-    GROWTH("Self-improvement", "↗", "Small wins, no pressure."),
+    GAMES("Mini games", "✣", "Tiny games for absolutely no reason."),
     CREATIVE("Creative shit", "✎", "Make something out of nothing.");
 }
 enum class Place(val label: String) { INDOOR("Indoors"), OUTDOOR("Outdoors"), ANY("Either") }
