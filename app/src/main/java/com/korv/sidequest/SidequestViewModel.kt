@@ -29,12 +29,16 @@ internal class SidequestViewModel(application:Application):AndroidViewModel(appl
     var loadError by mutableStateOf(false);private set
     var saveError by mutableStateOf(false);private set
     var recovered by mutableStateOf(0);private set
+    var nativeAction by mutableStateOf<String?>(null);private set
+    fun offerAction(action:String?){if(NativeActions.valid(action))nativeAction=action}
+    fun consumeAction(){nativeAction=null}
     private var drawJob:Job?=null
     private var generation=0L
     private var loadJob:Job?=null
     private fun enqueue(next:Progress,result:CompletableDeferred<Boolean>?=null){
         ProgressIo.scope.launch{
             val ok=try{store.save(next);true}catch(e:Exception){false}
+            if(ok)runCatching{NativeSurfaces.publish(getApplication<Application>(),next,resolve(next.activeId,store.builtIn+GameModes.bonusQuests+next.custom))}
             result?.complete(ok)
             viewModelScope.launch{saveError=!ok}
         }
@@ -53,8 +57,8 @@ internal class SidequestViewModel(application:Application):AndroidViewModel(appl
                 val displayed=active ?: resolve(p.displayedId,library)
                 progress.value=p.copy(activeId=active?.id,displayedId=displayed?.id,seen=p.seen+listOfNotNull(displayed?.id),checkedSteps=p.checkedSteps.filter{active!=null && it in active.steps.indices}.toSet())
                 ready=true
+                update(progress.value)
                 if(displayed==null && !p.adventureChoice && p.mode!=PlayMode.ROULETTE)draw()
-                else update(progress.value)
             }catch(e:CancellationException){throw e}
             catch(e:Exception){loadError=true;ready=false}
         }
@@ -102,6 +106,7 @@ internal class SidequestViewModel(application:Application):AndroidViewModel(appl
     fun clearMessage(){message=null}
     fun exportTo(uri:Uri){
         if(!ready||busy)return
+        val redraw=generating
         cancelDraw()
         val snapshot=progress.value
         viewModelScope.launch{
@@ -111,11 +116,12 @@ internal class SidequestViewModel(application:Application):AndroidViewModel(appl
                     getApplication<Application>().contentResolver.openOutputStream(uri,"wt")?.use{it.write(ProgressCodec.encode(snapshot).toByteArray(Charsets.UTF_8))}?:error("Unable to open destination")
                 }
                 message="Backup exported. Keep this file private."
-            }catch(e:CancellationException){throw e}catch(e:Exception){message="Backup export failed."}finally{busy=false}
+            }catch(e:CancellationException){throw e}catch(e:Exception){message="Backup export failed."}finally{busy=false;if(redraw)draw()}
         }
     }
     fun importFrom(uri:Uri){
         if(!ready||busy)return
+        val wasGenerating=generating
         cancelDraw()
         viewModelScope.launch{
             busy=true
@@ -141,7 +147,7 @@ internal class SidequestViewModel(application:Application):AndroidViewModel(appl
                 message="Backup restored."
                 busy=false
                 if(shown==null && !next.adventureChoice && next.mode!=PlayMode.ROULETTE)draw()
-            }catch(e:CancellationException){throw e}catch(e:Exception){message="Couldn't import this backup. Your current progress was kept."}finally{busy=false}
+            }catch(e:CancellationException){throw e}catch(e:Exception){message="Couldn't import this backup. Your current progress was kept.";busy=false;if(wasGenerating)draw()}finally{busy=false}
         }
     }
     override fun onCleared(){ProgressIo.scope.launch{store.close()};super.onCleared()}

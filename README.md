@@ -1,4 +1,16 @@
-# Sidequest v0.1.9
+# Sidequest v0.2.0
+
+## v0.2.0 — Android integration
+- Three launcher widgets: Quick Quest, Active Adventure, Player Profile. They render a minimal aggregate snapshot of saved progress, without quest names or location data. Widgets and Quick Settings launch the app; the quick action generates an indoor quest without automatically accepting it or replacing an active adventure.
+- Quick Settings tile (API 26+, PendingIntent launch on API 34+), static launcher shortcuts, and two launcher icon aliases (Explorer unlocked by fieldkit). Launcher-specific behavior requires device testing.
+- Optional low-priority active quest notification with Android 13+ runtime permission and secret lock-screen visibility. No reminders, service tracking or background location.
+- Private Discovery Journal with system camera preview and system Photo Picker, re-encoded JPEGs (max 1600px, stripped EXIF metadata), 50-photo limit, six thumbnails per page and confirmed deletion. No gallery or camera permission. Journal images are separate from progress JSON backups; uninstall removes local copies.
+- Android Sharesheet for built-in quests and aggregate profile recap, calendar insertion draft (user confirms; no calendar permission), haptic toggle, optional short quest sounds, Material You palette for Material controls on Android 12+ (custom cards retain Sidequest styling).
+- Existing local export/import remains in Profile. Bug fixes: location context retained on category/clear filters and when opening saved missions, photo bounds validation, interrupted generation resumes after backup export or failed import, native entry points preserve active quest.
+- Three JVM native integration tests cover action allowlist, aggregate widget snapshot and share text. v0.1.9 CI passed. v0.2.0 build and device validation pending; signing credentials still require private setup.
+- Manual device checks: add/remove each widget, quick tile from locked/unlocked state, launcher shortcut/icon switch, rotation, notification permission denied/granted/revoked, quest completion notification cancellation, camera/picker cancellation, image import/deletion, system theme, share/calendar chooser, backup and reinstall. No account or full-gallery permission.
+
+
 
 ## v0.1.9 — Nearby Adventures
 - Optional nearby place discovery from Explore using Android foreground approximate location permission only; no precise or background location permission.

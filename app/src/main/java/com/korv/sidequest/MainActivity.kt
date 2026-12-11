@@ -1,6 +1,10 @@
 package com.korv.sidequest
 
 import android.os.Bundle
+import android.os.Build
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -71,17 +75,29 @@ private val Outline = Color(0xFF302D38)
 
 class MainActivity : ComponentActivity() {
     private val vm:SidequestViewModel by viewModels()
+    private var dynamic by mutableStateOf(false)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Purple, onPrimary = Background, secondary = Purple, background = Background, onBackground = White, surface = Surface, onSurface = White, surfaceVariant = Elevated, onSurfaceVariant = Muted, outline = Outline)) { Sidequest(vm) } }
+        dynamic=NativePrefs(this).dynamic
+        if(savedInstanceState==null)vm.offerAction(intent?.action)
+        setContent {
+            val standard=darkColorScheme(primary = Purple, onPrimary = Background, secondary = Purple, background = Background, onBackground = White, surface = Surface, onSurface = White, surfaceVariant = Elevated, onSurfaceVariant = Muted, outline = Outline)
+            val colors=if(dynamic&&Build.VERSION.SDK_INT>=31)dynamicDarkColorScheme(this) else standard
+            val real=LocalHapticFeedback.current
+            val filtered=remember(real){object:HapticFeedback{override fun performHapticFeedback(hapticFeedbackType:HapticFeedbackType){if(NativePrefs(this@MainActivity).haptics)real.performHapticFeedback(hapticFeedbackType)}}}
+            CompositionLocalProvider(LocalHapticFeedback provides filtered){
+                MaterialTheme(colorScheme=colors){Sidequest(vm,dynamic){v->dynamic=v;NativePrefs(this).dynamic=v}}
+            }
+        }
     }
+    override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);vm.offerAction(intent.action)}
 }
 private enum class Tab(val label: String, val icon: ImageVector) { QUESTS("Play", Icons.Default.AutoAwesome), CATEGORIES("Explore", Icons.Default.GridView), HISTORY("Library", Icons.Default.Bookmarks), PROFILE("Profile", Icons.Default.Person) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Sidequest(vm:SidequestViewModel) {
+private fun Sidequest(vm:SidequestViewModel,dynamic:Boolean,onDynamic:(Boolean)->Unit) {
     if(!vm.ready){
         Box(Modifier.fillMaxSize().background(Background).systemBarsPadding().padding(24.dp),contentAlignment=Alignment.Center){
             Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)){
@@ -91,6 +107,7 @@ private fun Sidequest(vm:SidequestViewModel) {
         }
         return
     }
+    val context=LocalContext.current
     val p by vm.progress
     val quests = remember(p.custom,vm.builtIn) { vm.builtIn + GameModes.bonusQuests + p.custom }
     fun resolve(id:String?)=vm.resolve(id,quests)
@@ -114,7 +131,7 @@ private fun Sidequest(vm:SidequestViewModel) {
         if(vm.busy || vm.progress.value.activeId!=null)return
         vm.cancelDraw()
         val latest=vm.progress.value
-        update(latest.copy(displayedId=q?.id,seen=latest.seen+listOfNotNull(q?.id),mode=PlayMode.CLASSIC,adventureStep=1,adventureChoice=false,mysteryRevealed=false,adventureCategory=null))
+        update(latest.copy(displayedId=q?.id,seen=latest.seen+listOfNotNull(q?.id),mode=PlayMode.CLASSIC,filters=Filters(place=q?.place),adventureStep=1,adventureChoice=false,mysteryRevealed=false,adventureCategory=null,checkedSteps=emptySet()))
     }
     fun draw(f:Filters=vm.progress.value.filters,library:List<Quest> = vm.builtIn+GameModes.bonusQuests+vm.progress.value.custom,rouletteResult:Boolean=false){vm.draw(f,library,rouletteResult)}
     fun setLocation(place:Place){
@@ -124,6 +141,16 @@ private fun Sidequest(vm:SidequestViewModel) {
         val f=GameModes.filters(next,p.filters.copy(place=place))
         update(p.copy(mode=next,filters=f,displayedId=null,mysteryRevealed=false,adventureCategory=null,adventureChoice=false,adventureStep=1,checkedSteps=emptySet()))
         draw(f)
+    }
+    LaunchedEffect(vm.nativeAction,vm.busy){
+        if(vm.busy)return@LaunchedEffect
+        when(vm.nativeAction){
+            NativeActions.QUICK->{tab=Tab.QUESTS;if(vm.progress.value.activeId==null){vm.cancelDraw();val current=vm.progress.value;val f=GameModes.filters(PlayMode.QUICK,Filters(place=Place.INDOOR));vm.update(current.copy(mode=PlayMode.QUICK,filters=f,displayedId=null,mysteryRevealed=false,adventureStep=1,adventureChoice=false,adventureCategory=null,checkedSteps=emptySet()));vm.draw(f)}}
+            NativeActions.EXPLORE->tab=Tab.CATEGORIES
+            NativeActions.ACTIVE->tab=Tab.QUESTS
+            NativeActions.PROFILE->tab=Tab.PROFILE
+        }
+        vm.consumeAction()
     }
     fun roll() {
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -140,7 +167,7 @@ private fun Sidequest(vm:SidequestViewModel) {
     }
     fun applyFilters(f: Filters) { if(vm.busy)return;val effective=GameModes.filters(p.mode,f);update(p.copy(filters=effective,adventureCategory=if(p.activeId==null && effective.category!=p.filters.category) null else p.adventureCategory)); if (p.activeId == null) draw(effective); tab=Tab.QUESTS; filterOpen=false }
     fun pickCategory(c:Category){
-        if(!vm.busy && p.activeId==null){vm.cancelDraw();update(p.copy(mode=PlayMode.CLASSIC,adventureStep=1,adventureChoice=false,mysteryRevealed=false,adventureCategory=null,displayedId=null));applyFilters(Filters(category=c))}
+        if(!vm.busy && p.activeId==null){vm.cancelDraw();update(p.copy(mode=PlayMode.CLASSIC,adventureStep=1,adventureChoice=false,mysteryRevealed=false,adventureCategory=null,displayedId=null));applyFilters(Filters(category=c,place=p.filters.place))}
         else tab=Tab.QUESTS
     }
     fun chooseAdventure(c:Category) {
@@ -165,6 +192,7 @@ private fun Sidequest(vm:SidequestViewModel) {
             adventureCategory=if(advancing)null else p.adventureCategory
         ))
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        if(completed)NativeFeedback.sound(context,true)
         val unlocked=if(completed)Collectibles.newlyEarned(before,p) else emptyList()
         if(completed) scope.launch {
             snackbars.currentSnackbarData?.dismiss()
@@ -217,7 +245,7 @@ private fun Sidequest(vm:SidequestViewModel) {
                         FlowFilterRow(p.filters) { applyFilters(it) }
                         val effective=GameModes.filters(p.mode,if(p.mode==PlayMode.ADVENTURE) p.filters.copy(category=p.adventureCategory?:p.filters.category) else p.filters)
                         val count=GameModes.count(quests,p.mode,effective)
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) { Icon(Icons.Default.AllInclusive,null,tint=Muted,modifier=Modifier.size(16.dp)); Text(when(p.mode){PlayMode.PARTY->if(effective.place==Place.OUTDOOR)"Outdoor co-op · willing friend" else "Indoor co-op · willing friend";PlayMode.QUICK->"1–5 minutes · $count quests";PlayMode.LAZY->"Indoor · low energy · solo";PlayMode.ADVENTURE->p.adventureCategory?.let{"Chapter choice: ${it.label}"}?:"$count possible quests";else->"$count possible quests"},fontSize=12.sp,color=Muted,modifier=Modifier.weight(1f)); if(p.filters.copy(category=null)!=Filters()) TextButton(onClick={applyFilters(Filters(category=p.filters.category))}) { Text("Clear filters",fontSize=12.sp) } }
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) { Icon(Icons.Default.AllInclusive,null,tint=Muted,modifier=Modifier.size(16.dp)); Text(when(p.mode){PlayMode.PARTY->if(effective.place==Place.OUTDOOR)"Outdoor co-op · willing friend" else "Indoor co-op · willing friend";PlayMode.QUICK->"1–5 minutes · $count quests";PlayMode.LAZY->"Indoor · low energy · solo";PlayMode.ADVENTURE->p.adventureCategory?.let{"Chapter choice: ${it.label}"}?:"$count possible quests";else->"$count possible quests"},fontSize=12.sp,color=Muted,modifier=Modifier.weight(1f)); if(p.filters.copy(category=null)!=Filters()) TextButton(onClick={applyFilters(Filters(category=p.filters.category,place=p.filters.place))}) { Text("Clear filters",fontSize=12.sp) } }
                     }
                     if(vm.generating){
                         Panel{Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){CircularProgressIndicator(Modifier.size(24.dp),strokeWidth=2.dp,color=Purple);Text("Finding a quest…")}}
@@ -232,7 +260,7 @@ private fun Sidequest(vm:SidequestViewModel) {
                     val shown=active ?: current
                     AnimatedContent(targetState=shown,transitionSpec={ (fadeIn(tween(230))+slideInVertically(tween(280)){it/10}+scaleIn(tween(280),initialScale=.97f)) togetherWith (fadeOut(tween(110))+slideOutVertically(tween(170)){-it/12}+scaleOut(tween(170),targetScale=.98f)) },label="quest") { q ->
                         if(q==null) Panel { Text("No matching quests",fontWeight=FontWeight.Bold); Text("Try changing your filters.",color=Muted); TextButton(onClick={applyFilters(Filters())}) { Text("Reset filters") } }
-                        else QuestCard(q,q.id in p.favorites,active?.id==q.id,{toggleFavorite(q)},{ vm.accept(q.id) },{finish(q,true)},{finish(q,false)},{if(vm.progress.value.displayedId==q.id && p.activeId==null) roll()},{if(vm.progress.value.displayedId==q.id || p.activeId==q.id) rate(q,it)},p.checkedSteps,{index->vm.toggleStep(q.id,index)})
+                        else QuestCard(q,q.id in p.favorites,active?.id==q.id,{toggleFavorite(q)},{ vm.accept(q.id);if(vm.progress.value.activeId==q.id){haptic.performHapticFeedback(HapticFeedbackType.LongPress);NativeFeedback.sound(context,false)} },{finish(q,true)},{finish(q,false)},{if(vm.progress.value.displayedId==q.id && p.activeId==null) roll()},{if(vm.progress.value.displayedId==q.id || p.activeId==q.id) rate(q,it)},p.checkedSteps,{index->vm.toggleStep(q.id,index)})
                     }
                     }
                     if(active==null && p.mode==PlayMode.CLASSIC) Surface(onClick={selectMode(PlayMode.ROULETTE)},shape=RoundedCornerShape(22.dp),color=Surface,modifier=Modifier.fillMaxWidth(),border=androidx.compose.foundation.BorderStroke(1.dp,Outline)) { Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)) { Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF2C2042)),contentAlignment=Alignment.Center) { Icon(Icons.Default.Shuffle,null,tint=Purple) }; Column(Modifier.weight(1f)) { Text("Chaos Roulette",fontWeight=FontWeight.SemiBold); Text("Spin for a random category.",color=Muted,fontSize=12.sp) }; Icon(Icons.Default.ArrowForward,null,tint=Muted,modifier=Modifier.size(19.dp)) } }
@@ -240,6 +268,7 @@ private fun Sidequest(vm:SidequestViewModel) {
                 Tab.CATEGORIES -> {
                     Heading("Explore the world", "Real-world missions and creative alternatives.")
                     NearbyAdventures(active==null&&!vm.busy){q->show(q);tab=Tab.QUESTS}
+                    DiscoveryJournal()
                     Category.entries.chunked(2).forEach { pair ->
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                             pair.forEach { c -> CategoryTile(c,Modifier.weight(1f).fillMaxHeight()) { pickCategory(c) } }
@@ -253,7 +282,9 @@ private fun Sidequest(vm:SidequestViewModel) {
                 Tab.HISTORY -> Unit
                 Tab.PROFILE -> {
                     PlayerProfile(p){id->if(id==null || id in Collectibles.earned(p))update(p.copy(equippedCollectible=id))}
-                    Panel { Text("Offline by design",fontWeight=FontWeight.Bold); Text("${GameModes.totalCount} procedural variations · ${p.seen.size} discovered",color=Purple,fontSize=13.sp); Text("No account, ads or background location tracking. Your progress lives on this device. Nearby discovery is optional and online.",color=Muted); Text("Sidequest · v0.1.9",fontSize=12.sp,color=Muted) }
+                    AndroidSettings(p,dynamic,onDynamic)
+                    OutlinedButton(onClick={NativeActions.share(context,"My Sidequest profile: Level "+QuestEngine.level(p.xp)+" · "+p.xp+" XP · "+Collectibles.earned(p).size+" collectibles")},modifier=Modifier.fillMaxWidth()){Text("Share profile recap")}
+                    Panel { Text("Offline by design",fontWeight=FontWeight.Bold); Text("${GameModes.totalCount} procedural variations · ${p.seen.size} discovered",color=Purple,fontSize=13.sp); Text("No account, ads or background location tracking. Your progress lives on this device. Nearby discovery is optional and online.",color=Muted); Text("Sidequest · v0.2.0",fontSize=12.sp,color=Muted) }
                     Panel{
                         Text("Local backup",fontWeight=FontWeight.Bold)
                         Text("Keep a private copy of your profile, quest history and collectibles before switching devices or reinstalling.",color=Muted,fontSize=13.sp)
@@ -347,6 +378,7 @@ private fun categoryIcon(c: Category): ImageVector = when(c) {
 }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun QuestCard(q:Quest,favorite:Boolean,active:Boolean,onFavorite:()->Unit,onAccept:()->Unit,onComplete:()->Unit,onSkip:()->Unit,onReroll:()->Unit,onRate:(Boolean)->Unit,checked:Set<Int>,onStep:(Int)->Unit){
+    val context=LocalContext.current
     val borderColor by animateColorAsState(if(active) Purple.copy(alpha=.65f) else Outline,tween(250),label="quest border")
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Surface).border(1.dp,borderColor,RoundedCornerShape(30.dp)).animateContentSize(tween(250)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
         QuestArt(q,active,onFavorite,favorite)
@@ -368,6 +400,7 @@ private fun categoryIcon(c: Category): ImageVector = when(c) {
                 Meta(if(q.place==Place.OUTDOOR) Icons.Default.Explore else Icons.Default.Home,q.place.label)
                 Meta(if(q.company==Company.SOLO) Icons.Default.Person else Icons.Default.Groups,q.company.label)
             }
+            if(!q.custom)TextButton(onClick={NativeActions.share(context,NativeActions.shareText(q))}){Icon(Icons.Default.Share,null,modifier=Modifier.size(17.dp));Spacer(Modifier.width(6.dp));Text("Share quest")}
             if(q.paid) Text("May cost money",fontSize=12.sp,color=Muted)
             HorizontalDivider(color=Outline)
             if(active){

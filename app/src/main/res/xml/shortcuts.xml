@@ -1,0 +1,5 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="quick" android:enabled="true" android:icon="@drawable/ic_sidequest" android:shortcutShortLabel="@string/shortcut_quick"><intent android:action="com.korv.sidequest.QUICK" android:targetPackage="com.korv.sidequest" android:targetClass="com.korv.sidequest.MainActivity"/></shortcut>
+    <shortcut android:shortcutId="nearby" android:enabled="true" android:icon="@drawable/ic_explorer" android:shortcutShortLabel="@string/shortcut_explore"><intent android:action="com.korv.sidequest.EXPLORE" android:targetPackage="com.korv.sidequest" android:targetClass="com.korv.sidequest.MainActivity"/></shortcut>
+    <shortcut android:shortcutId="active" android:enabled="true" android:icon="@drawable/ic_sidequest" android:shortcutShortLabel="@string/shortcut_active"><intent android:action="com.korv.sidequest.ACTIVE" android:targetPackage="com.korv.sidequest" android:targetClass="com.korv.sidequest.MainActivity"/></shortcut>
+</shortcuts>

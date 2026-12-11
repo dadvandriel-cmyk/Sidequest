@@ -1,7 +1,31 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application android:usesCleartextTraffic="false" android:allowBackup="false" android:label="Sidequest" android:icon="@drawable/ic_sidequest" android:theme="@style/Theme.Sidequest" android:supportsRtl="true">
-        <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"/>
+        <activity-alias android:name=".DefaultLauncher" android:targetActivity=".MainActivity" android:enabled="true" android:exported="true" android:icon="@drawable/ic_sidequest">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
+        </activity-alias>
+        <activity-alias android:name=".ExplorerLauncher" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@drawable/ic_explorer">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
+        </activity-alias>
+        <receiver android:name=".QuickQuestWidget" android:label="Sidequest · Quick quest" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/quick_widget"/>
+        </receiver>
+        <receiver android:name=".ActiveQuestWidget" android:label="Sidequest · Active adventure" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/active_widget"/>
+        </receiver>
+        <receiver android:name=".PlayerWidget" android:label="Sidequest · Player profile" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/player_widget"/>
+        </receiver>
+        <service android:name=".QuickQuestTile" android:label="Quick quest" android:icon="@drawable/ic_notification" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+        </service>
     </application>
 </manifest>
