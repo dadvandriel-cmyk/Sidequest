@@ -10,7 +10,7 @@ internal enum class NearbyKind(val label:String,val place:Place){
     PARK("Park",Place.OUTDOOR), GARDEN("Garden",Place.OUTDOOR), SPORTS("Sports area",Place.OUTDOOR),
     LIBRARY("Library",Place.INDOOR), MUSEUM("Museum",Place.INDOOR), GALLERY("Gallery",Place.INDOOR)
 }
-internal data class NearbyPlace(val key:String,val name:String,val kind:NearbyKind)
+internal data class NearbyPlace(val key:String,val name:String,val kind:NearbyKind,val knownFree:Boolean=false,val knownPublic:Boolean=false)
 internal object NearbyActivities {
     // A broad 0.1-degree cell, not a radius centered on the user's actual position.
     fun area(lat:Double,lon:Double):SearchArea{
@@ -31,6 +31,20 @@ internal object NearbyActivities {
             tags["tourism"]=="gallery"->NearbyKind.GALLERY
             else->null
         }
+    }
+    fun ranked(places:List<NearbyPlace>,preferred:Place?,freeOnly:Boolean=false):List<NearbyPlace>{
+        val eligible=places.filter{!freeOnly||it.knownFree}
+        val sorted=eligible.sortedWith(compareByDescending<NearbyPlace>{it.kind.place==preferred}
+            .thenByDescending{it.knownPublic}.thenByDescending{it.knownFree}.thenBy{it.name.lowercase(java.util.Locale.ROOT)})
+        val queue=sorted.toMutableList()
+        val out=mutableListOf<NearbyPlace>()
+        while(queue.isNotEmpty()){
+            val previous=out.lastOrNull()?.kind
+            val top=queue.first()
+            val alternate=queue.indexOfFirst{it.kind!=previous && (it.kind.place==preferred)==(top.kind.place==preferred)}
+            out.add(queue.removeAt(if(alternate>=0)alternate else 0))
+        }
+        return out
     }
     private val objectives=mapOf(
         NearbyKind.PARK to listOf("Spot three different leaf shapes from an established path.","Find two contrasting colors in the scenery.","Choose a familiar public view and notice three details."),

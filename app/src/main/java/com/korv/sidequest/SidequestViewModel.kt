@@ -58,7 +58,7 @@ internal class SidequestViewModel(application:Application):AndroidViewModel(appl
                 progress.value=p.copy(activeId=active?.id,displayedId=displayed?.id,seen=p.seen+listOfNotNull(displayed?.id),checkedSteps=p.checkedSteps.filter{active!=null && it in active.steps.indices}.toSet())
                 ready=true
                 update(progress.value)
-                if(displayed==null && !p.adventureChoice && p.mode!=PlayMode.ROULETTE)draw()
+                if(displayed==null && !p.adventureChoice && p.campaignChoiceFrom==null && p.mode!=PlayMode.ROULETTE)draw()
             }catch(e:CancellationException){throw e}
             catch(e:Exception){loadError=true;ready=false}
         }
@@ -74,7 +74,7 @@ internal class SidequestViewModel(application:Application):AndroidViewModel(appl
         if(!ready||busy)return
         cancelDraw()
         val p=progress.value
-        if(p.activeId!=null)return
+        if(p.activeId!=null||p.campaignChoiceFrom!=null)return
         val recent=(listOfNotNull(p.displayedId)+p.recent).distinct().take(50)
         val effective=if(p.mode==PlayMode.ADVENTURE)f.copy(category=p.adventureCategory?:f.category)else f
         if((p.mode==PlayMode.ROULETTE&&!rouletteResult)||p.adventureChoice){
@@ -95,7 +95,7 @@ internal class SidequestViewModel(application:Application):AndroidViewModel(appl
         }
     }
     fun resolve(id:String?,library:List<Quest> = builtIn+GameModes.bonusQuests+progress.value.custom):Quest? =
-        library.find{it.id==id}?:NearbyActivities.resolve(id)?:ExpeditionEngine.resolve(id)?:SmartQuestEngine.resolve(id)?:ProceduralEngine.resolve(id)
+        library.find{it.id==id}?:Campaigns.resolve(id)?:NearbyActivities.resolve(id)?:ExpeditionEngine.resolve(id)?:SmartQuestEngine.resolve(id)?:ProceduralEngine.resolve(id)
     fun accept(id:String){val p=progress.value;if(!busy&&!generating&&p.activeId==null&&p.displayedId==id&&resolve(id)!=null&&(p.mode!=PlayMode.MYSTERY||p.mysteryRevealed))update(p.copy(activeId=id,checkedSteps=emptySet()))}
     fun toggleStep(id:String,index:Int){
         val p=progress.value
@@ -146,7 +146,7 @@ internal class SidequestViewModel(application:Application):AndroidViewModel(appl
                 recovered=0
                 message="Backup restored."
                 busy=false
-                if(shown==null && !next.adventureChoice && next.mode!=PlayMode.ROULETTE)draw()
+                if(shown==null && !next.adventureChoice && next.campaignChoiceFrom==null && next.mode!=PlayMode.ROULETTE)draw()
             }catch(e:CancellationException){throw e}catch(e:Exception){message="Couldn't import this backup. Your current progress was kept.";busy=false;if(wasGenerating)draw()}finally{busy=false}
         }
     }

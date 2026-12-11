@@ -67,7 +67,7 @@ internal object NearbyService {
             val map=tags.keys().asSequence().associateWith{tags.optString(it)}
             val kind=NearbyActivities.kind(map)?:continue
             val name=map["name"]?.filterNot{it.isISOControl()}?.trim()?.take(100)?.takeIf{it.isNotBlank()}?:continue
-            results.add(NearbyPlace(item.optString("type")+":"+item.optLong("id"),name,kind))
+            results.add(NearbyPlace(item.optString("type")+":"+item.optLong("id"),name,kind,map["fee"]=="no",map["access"]=="yes"||map["access"]=="public"))
         }
         return results.distinctBy{it.kind to it.name.lowercase()}.sortedWith(compareBy({it.kind.ordinal},{it.name.lowercase()})).take(60)
     }
@@ -81,7 +81,7 @@ internal object NearbyService {
             connection.doOutput=true
             connection.setRequestProperty("Content-Type","application/x-www-form-urlencoded; charset=UTF-8")
             connection.setRequestProperty("Accept","application/json")
-            connection.setRequestProperty("User-Agent","Sidequest/0.1.9 (small personal Android app)")
+            connection.setRequestProperty("User-Agent","Sidequest/0.2.1 (small personal Android app)")
             val payload="data="+URLEncoder.encode(query(area),"UTF-8")
             connection.outputStream.use{it.write(payload.toByteArray(Charsets.UTF_8))}
             check(connection.responseCode==200){"Place service unavailable"}

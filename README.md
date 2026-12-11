@@ -1,4 +1,16 @@
-# Sidequest v0.2.0
+# Sidequest v0.2.1
+
+## v0.2.1 — Adventure Director & Android polish
+- Offline Adventure Director with environment, time, company, activity and supplies context, producing up to three distinct compatible missions. No AI or API costs. Uses existing curated procedural generators.
+- Four three-stage campaigns (two decisions, four endings each) with persistent branch-choice state, old quest ID compatibility and optional exit. Branches are previewed before acceptance.
+- Nearby place recommendations rank by preferred environment and map access/free tags, interleave categories, offer a strict explicitly-free filter and pagination. No claims of verified cost, hours, or proximity.
+- Central design tokens used in existing main palette, core panels and new feature cards. Existing custom designs remain.
+- Individual journal photo export and separate ZIP backup/restore. Restore validates names, entry counts, byte limits and image dimensions, re-encodes metadata-free JPEGs, and appends without overwriting existing photos. 50-photo total limit.
+- Widgets include open/resume and explore controls; Quick Quest can shuffle an indoor preview in place. No automatic acceptance, completion, location query or progress mutation.
+- Added five JVM regression tests plus Compose UI tests, and an independent emulator workflow running Android instrumentation tests on push/PR. The APK build is separate from emulator execution.
+- v0.2.0 build passed. v0.2.1 build, emulator run and physical-device behavior require verification. Existing signing configuration is unchanged.
+
+
 
 ## v0.2.0 — Android integration
 - Three launcher widgets: Quick Quest, Active Adventure, Player Profile. They render a minimal aggregate snapshot of saved progress, without quest names or location data. Widgets and Quick Settings launch the app; the quick action generates an indoor quest without automatically accepting it or replacing an active adventure.

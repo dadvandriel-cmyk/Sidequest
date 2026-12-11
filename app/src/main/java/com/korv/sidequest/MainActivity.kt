@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -64,14 +65,14 @@ import java.util.Date
 import java.util.UUID
 import kotlinx.coroutines.launch
 
-private val Background = Color(0xFF0B0B0E)
-private val Surface = Color(0xFF17171C)
-private val Elevated = Color(0xFF222128)
-private val Purple = Color(0xFFA78BFA)
-private val Primary = Color(0xFF8B5CF6)
-private val Muted = Color(0xFFAAA7B5)
-private val White = Color(0xFFF3F0F9)
-private val Outline = Color(0xFF302D38)
+private val Background = SidequestDesign.background
+private val Surface = SidequestDesign.surface
+private val Elevated = SidequestDesign.elevated
+private val Purple = SidequestDesign.accent
+private val Primary = SidequestDesign.primary
+private val Muted = SidequestDesign.muted
+private val White = SidequestDesign.text
+private val Outline = SidequestDesign.outline
 
 class MainActivity : ComponentActivity() {
     private val vm:SidequestViewModel by viewModels()
@@ -129,13 +130,16 @@ private fun Sidequest(vm:SidequestViewModel,dynamic:Boolean,onDynamic:(Boolean)-
     fun update(next:Progress){vm.update(next)}
     fun show(q:Quest?){
         if(vm.busy || vm.progress.value.activeId!=null)return
+        val from=vm.progress.value.campaignChoiceFrom
+        if(from!=null&&q?.id !in Campaigns.next(from).map{it.id})return
+        if(from==null&&q!=null&&q.id.startsWith("campaign1:")&&!q.id.endsWith(":start"))return
         vm.cancelDraw()
         val latest=vm.progress.value
-        update(latest.copy(displayedId=q?.id,seen=latest.seen+listOfNotNull(q?.id),mode=PlayMode.CLASSIC,filters=Filters(place=q?.place),adventureStep=1,adventureChoice=false,mysteryRevealed=false,adventureCategory=null,checkedSteps=emptySet()))
+        update(latest.copy(displayedId=q?.id,seen=latest.seen+listOfNotNull(q?.id),mode=PlayMode.CLASSIC,filters=Filters(place=q?.place),adventureStep=1,adventureChoice=false,mysteryRevealed=false,adventureCategory=null,checkedSteps=emptySet(),campaignChoiceFrom=null))
     }
     fun draw(f:Filters=vm.progress.value.filters,library:List<Quest> = vm.builtIn+GameModes.bonusQuests+vm.progress.value.custom,rouletteResult:Boolean=false){vm.draw(f,library,rouletteResult)}
     fun setLocation(place:Place){
-        if(vm.busy||p.activeId!=null)return
+        if(vm.busy||p.activeId!=null||p.campaignChoiceFrom!=null)return
         vm.cancelDraw()
         val next=if(p.mode==PlayMode.LAZY&&place!=Place.INDOOR)PlayMode.CLASSIC else p.mode
         val f=GameModes.filters(next,p.filters.copy(place=place))
@@ -145,7 +149,8 @@ private fun Sidequest(vm:SidequestViewModel,dynamic:Boolean,onDynamic:(Boolean)-
     LaunchedEffect(vm.nativeAction,vm.busy){
         if(vm.busy)return@LaunchedEffect
         when(vm.nativeAction){
-            NativeActions.QUICK->{tab=Tab.QUESTS;if(vm.progress.value.activeId==null){vm.cancelDraw();val current=vm.progress.value;val f=GameModes.filters(PlayMode.QUICK,Filters(place=Place.INDOOR));vm.update(current.copy(mode=PlayMode.QUICK,filters=f,displayedId=null,mysteryRevealed=false,adventureStep=1,adventureChoice=false,adventureCategory=null,checkedSteps=emptySet()));vm.draw(f)}}
+            NativeActions.QUICK->{tab=Tab.QUESTS;if(vm.progress.value.activeId==null&&vm.progress.value.campaignChoiceFrom==null&&vm.progress.value.displayedId?.startsWith("campaign1:")!=true){vm.cancelDraw();val current=vm.progress.value;val f=GameModes.filters(PlayMode.QUICK,Filters(place=Place.INDOOR));vm.update(current.copy(mode=PlayMode.QUICK,filters=f,displayedId=null,mysteryRevealed=false,adventureStep=1,adventureChoice=false,adventureCategory=null,checkedSteps=emptySet()));vm.draw(f)}}
+            NativeActions.WIDGET_PLAY->{tab=Tab.QUESTS;if(vm.progress.value.activeId==null&&vm.progress.value.campaignChoiceFrom==null&&vm.progress.value.displayedId?.startsWith("campaign1:")!=true){val preview=NativeSurfaces.preview(context);if(preview!=null)show(preview)else vm.draw()}}
             NativeActions.EXPLORE->tab=Tab.CATEGORIES
             NativeActions.ACTIVE->tab=Tab.QUESTS
             NativeActions.PROFILE->tab=Tab.PROFILE
@@ -157,7 +162,7 @@ private fun Sidequest(vm:SidequestViewModel,dynamic:Boolean,onDynamic:(Boolean)-
         draw()
     }
     fun selectMode(mode:PlayMode) {
-        if(vm.busy || p.activeId!=null) return
+        if(vm.busy || p.activeId!=null || p.campaignChoiceFrom!=null) return
         if(p.mode==mode){modeOpen=false;return}
         vm.cancelDraw()
         update(p.copy(mode=mode,filters=GameModes.filters(mode,Filters(place=p.filters.place)),displayedId=null,adventureStep=1,adventureChoice=false,mysteryRevealed=false,adventureCategory=null,checkedSteps=emptySet()))
@@ -165,9 +170,9 @@ private fun Sidequest(vm:SidequestViewModel,dynamic:Boolean,onDynamic:(Boolean)-
         tab=Tab.QUESTS;modeOpen=false
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
-    fun applyFilters(f: Filters) { if(vm.busy)return;val effective=GameModes.filters(p.mode,f);update(p.copy(filters=effective,adventureCategory=if(p.activeId==null && effective.category!=p.filters.category) null else p.adventureCategory)); if (p.activeId == null) draw(effective); tab=Tab.QUESTS; filterOpen=false }
+    fun applyFilters(f: Filters) { if(vm.busy||p.campaignChoiceFrom!=null)return;val effective=GameModes.filters(p.mode,f);update(p.copy(filters=effective,adventureCategory=if(p.activeId==null && effective.category!=p.filters.category) null else p.adventureCategory)); if (p.activeId == null) draw(effective); tab=Tab.QUESTS; filterOpen=false }
     fun pickCategory(c:Category){
-        if(!vm.busy && p.activeId==null){vm.cancelDraw();update(p.copy(mode=PlayMode.CLASSIC,adventureStep=1,adventureChoice=false,mysteryRevealed=false,adventureCategory=null,displayedId=null));applyFilters(Filters(category=c,place=p.filters.place))}
+        if(!vm.busy && p.activeId==null && p.campaignChoiceFrom==null){vm.cancelDraw();update(p.copy(mode=PlayMode.CLASSIC,adventureStep=1,adventureChoice=false,mysteryRevealed=false,adventureCategory=null,displayedId=null));applyFilters(Filters(category=c,place=p.filters.place))}
         else tab=Tab.QUESTS
     }
     fun chooseAdventure(c:Category) {
@@ -176,11 +181,14 @@ private fun Sidequest(vm:SidequestViewModel,dynamic:Boolean,onDynamic:(Boolean)-
         draw()
     }
     fun finish(q: Quest, completed: Boolean) {
-        if (vm.busy || p.activeId != q.id) return
+        if (vm.busy || vm.progress.value.activeId != q.id) return
         if(completed && q.id.startsWith("gen3:") && q.steps.isNotEmpty() && !q.steps.indices.all{it in p.checkedSteps})return
         val reward = if (completed) q.xp else 0
         val advancing=p.mode==PlayMode.ADVENTURE && completed
-        val ended=advancing && p.adventureStep==GameModes.adventureLength
+        val campaign=Campaigns.resolve(q.id)!=null
+        val campaignNext=completed&&campaign&&Campaigns.next(q.id).isNotEmpty()
+        val campaignEnd=completed&&campaign&&Campaigns.isEnding(q.id)
+        val ended=(advancing && p.adventureStep==GameModes.adventureLength)||campaignEnd
         val choosing=advancing && !ended
         val before=p
         val record = Record(q.id,q.title,q.category,if(completed) "Completed" else "Skipped",reward,System.currentTimeMillis(),p.mode,ended)
@@ -188,18 +196,18 @@ private fun Sidequest(vm:SidequestViewModel,dynamic:Boolean,onDynamic:(Boolean)-
             xp=p.xp+reward,history=listOf(record)+p.history,recent=(listOf(q.id)+p.recent).distinct().take(50),
             activeId=null,displayedId=null,mysteryRevealed=false,checkedSteps=emptySet(),
             adventureStep=if(ended)1 else if(choosing)p.adventureStep+1 else p.adventureStep,
-            adventureChoice=choosing,
+            adventureChoice=choosing,campaignChoiceFrom=if(campaignNext)q.id else null,
             adventureCategory=if(advancing)null else p.adventureCategory
         ))
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         if(completed)NativeFeedback.sound(context,true)
-        val unlocked=if(completed)Collectibles.newlyEarned(before,p) else emptyList()
+        val unlocked=if(completed)Collectibles.newlyEarned(before,vm.progress.value) else emptyList()
         if(completed) scope.launch {
             snackbars.currentSnackbarData?.dismiss()
             val message=when{unlocked.isNotEmpty()->"Unlocked: "+unlocked.first().name+if(unlocked.size>1)" +${unlocked.size-1} more" else "";ended->"Adventure complete! Three chapters finished.";else->"Quest complete! +$reward XP"}
             snackbars.showSnackbar(message,duration=SnackbarDuration.Short)
         }
-        if(choosing)return
+        if(choosing||campaignNext)return
         draw()
     }
     fun toggleFavorite(q: Quest) { update(p.copy(favorites=if(q.id in p.favorites) p.favorites-q.id else p.favorites+q.id)) }
@@ -212,7 +220,7 @@ private fun Sidequest(vm:SidequestViewModel,dynamic:Boolean,onDynamic:(Boolean)-
     Scaffold(containerColor=Background, snackbarHost={ SnackbarHost(snackbars) }, bottomBar={
         Surface(color=Background, modifier=Modifier.fillMaxWidth()) {
             Row(Modifier.navigationBarsPadding().padding(horizontal=20.dp,vertical=8.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Surface).border(1.dp,Outline,RoundedCornerShape(28.dp)).padding(5.dp), horizontalArrangement=Arrangement.SpaceEvenly) {
-                Tab.entries.forEach { t -> NavItem(t, tab==t, Modifier.weight(1f)) { if(tab!=t) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); tab=t } } }
+                Tab.entries.forEach { t -> NavItem(t, tab==t, Modifier.weight(1f).testTag("tab-"+t.name)) { if(tab!=t) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); tab=t } } }
             }
         }
     }) { insets ->
@@ -225,12 +233,12 @@ private fun Sidequest(vm:SidequestViewModel,dynamic:Boolean,onDynamic:(Boolean)-
             if(vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth(),color=Purple)
             AnimatedContent(targetState=tab,modifier=Modifier.weight(1f).fillMaxWidth(),transitionSpec={ (fadeIn(tween(200))+slideInVertically(tween(240)){it/16}) togetherWith fadeOut(tween(100)) },label="screen") { screen ->
               if(screen==Tab.HISTORY){
-                LibraryScreen(p,quests,active==null&&!vm.busy,favoriteOnly,{favoriteOnly=it},{q->show(q);tab=Tab.QUESTS},{q->toggleFavorite(q)})
+                LibraryScreen(p,quests,active==null&&!vm.busy&&p.campaignChoiceFrom==null,favoriteOnly,{favoriteOnly=it},{q->show(q);tab=Tab.QUESTS},{q->toggleFavorite(q)})
               }else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                 when(screen) {
                 Tab.QUESTS -> {
-                    Row(verticalAlignment=Alignment.CenterVertically) { Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) { Text(if(active!=null) "IN PLAY" else "REAL WORLD ADVENTURES",color=Purple,fontSize=11.sp,fontWeight=FontWeight.SemiBold,letterSpacing=1.5.sp); Text(if(active!=null) "Your mission." else "Explore your world.",fontSize=34.sp,lineHeight=38.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1.5).sp) }; Surface(onClick={filterOpen=true},shape=RoundedCornerShape(16.dp),color=Elevated,modifier=Modifier.size(50.dp)) { Box(contentAlignment=Alignment.Center) { Icon(Icons.Default.Tune,"Quest filters",tint=Purple) } } }
-                    if(active==null&&!p.adventureChoice)Panel{
+                    Row(verticalAlignment=Alignment.CenterVertically) { Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) { Text(if(active!=null) "IN PLAY" else if(p.campaignChoiceFrom!=null||p.displayedId?.startsWith("campaign1:")==true) "CAMPAIGN" else "REAL WORLD ADVENTURES",color=Purple,fontSize=11.sp,fontWeight=FontWeight.SemiBold,letterSpacing=1.5.sp); Text(if(active!=null) "Your mission." else "Explore your world.",fontSize=34.sp,lineHeight=38.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1.5).sp) }; Surface(onClick={filterOpen=true},shape=RoundedCornerShape(16.dp),color=Elevated,modifier=Modifier.size(50.dp)) { Box(contentAlignment=Alignment.Center) { Icon(Icons.Default.Tune,"Quest filters",tint=Purple) } } }
+                    if(active==null&&!p.adventureChoice&&p.campaignChoiceFrom==null)Panel{
                         Text("Where can you play?",fontWeight=FontWeight.Bold)
                         Text("Choose outside only when you have permission and conditions are safe.",fontSize=12.sp,color=Muted)
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
@@ -239,15 +247,17 @@ private fun Sidequest(vm:SidequestViewModel,dynamic:Boolean,onDynamic:(Boolean)-
                             }
                         }
                     }
-                    ModeSelector(p.mode,active==null&&!vm.busy){modeOpen=true}
+                    ModeSelector(p.mode,active==null&&!vm.busy&&p.campaignChoiceFrom==null){modeOpen=true}
                     if(p.mode==PlayMode.ADVENTURE) AdventureProgress(p.adventureStep)
-                    if (active==null && !p.adventureChoice && p.mode!=PlayMode.ROULETTE) {
+                    if (active==null && !p.adventureChoice && p.campaignChoiceFrom==null && p.mode!=PlayMode.ROULETTE) {
                         FlowFilterRow(p.filters) { applyFilters(it) }
                         val effective=GameModes.filters(p.mode,if(p.mode==PlayMode.ADVENTURE) p.filters.copy(category=p.adventureCategory?:p.filters.category) else p.filters)
                         val count=GameModes.count(quests,p.mode,effective)
                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) { Icon(Icons.Default.AllInclusive,null,tint=Muted,modifier=Modifier.size(16.dp)); Text(when(p.mode){PlayMode.PARTY->if(effective.place==Place.OUTDOOR)"Outdoor co-op · willing friend" else "Indoor co-op · willing friend";PlayMode.QUICK->"1–5 minutes · $count quests";PlayMode.LAZY->"Indoor · low energy · solo";PlayMode.ADVENTURE->p.adventureCategory?.let{"Chapter choice: ${it.label}"}?:"$count possible quests";else->"$count possible quests"},fontSize=12.sp,color=Muted,modifier=Modifier.weight(1f)); if(p.filters.copy(category=null)!=Filters()) TextButton(onClick={applyFilters(Filters(category=p.filters.category,place=p.filters.place))}) { Text("Clear filters",fontSize=12.sp) } }
                     }
-                    if(vm.generating){
+                    if(p.campaignChoiceFrom!=null){
+                        CampaignChoicePanel(p.campaignChoiceFrom!!,{q->val from=vm.progress.value.campaignChoiceFrom;if(!vm.busy&&from!=null&&q.id in Campaigns.next(from).map{it.id})show(q)},{if(!vm.busy){update(p.copy(campaignChoiceFrom=null,displayedId=null));draw()}})
+                    }else if(vm.generating){
                         Panel{Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){CircularProgressIndicator(Modifier.size(24.dp),strokeWidth=2.dp,color=Purple);Text("Finding a quest…")}}
                     }else if(active==null && p.adventureChoice && p.mode==PlayMode.ADVENTURE){
                         AdventureChoices(p.adventureStep,GameModes.nextAdventureOptions(quests,p.filters,p.history.firstOrNull()?.category),{chooseAdventure(it)},{selectMode(PlayMode.CLASSIC)})
@@ -263,11 +273,12 @@ private fun Sidequest(vm:SidequestViewModel,dynamic:Boolean,onDynamic:(Boolean)-
                         else QuestCard(q,q.id in p.favorites,active?.id==q.id,{toggleFavorite(q)},{ vm.accept(q.id);if(vm.progress.value.activeId==q.id){haptic.performHapticFeedback(HapticFeedbackType.LongPress);NativeFeedback.sound(context,false)} },{finish(q,true)},{finish(q,false)},{if(vm.progress.value.displayedId==q.id && p.activeId==null) roll()},{if(vm.progress.value.displayedId==q.id || p.activeId==q.id) rate(q,it)},p.checkedSteps,{index->vm.toggleStep(q.id,index)})
                     }
                     }
-                    if(active==null && p.mode==PlayMode.CLASSIC) Surface(onClick={selectMode(PlayMode.ROULETTE)},shape=RoundedCornerShape(22.dp),color=Surface,modifier=Modifier.fillMaxWidth(),border=androidx.compose.foundation.BorderStroke(1.dp,Outline)) { Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)) { Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF2C2042)),contentAlignment=Alignment.Center) { Icon(Icons.Default.Shuffle,null,tint=Purple) }; Column(Modifier.weight(1f)) { Text("Chaos Roulette",fontWeight=FontWeight.SemiBold); Text("Spin for a random category.",color=Muted,fontSize=12.sp) }; Icon(Icons.Default.ArrowForward,null,tint=Muted,modifier=Modifier.size(19.dp)) } }
+                    if(active==null && p.campaignChoiceFrom==null && p.mode==PlayMode.CLASSIC) Surface(onClick={selectMode(PlayMode.ROULETTE)},shape=RoundedCornerShape(22.dp),color=Surface,modifier=Modifier.fillMaxWidth(),border=androidx.compose.foundation.BorderStroke(1.dp,Outline)) { Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)) { Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF2C2042)),contentAlignment=Alignment.Center) { Icon(Icons.Default.Shuffle,null,tint=Purple) }; Column(Modifier.weight(1f)) { Text("Chaos Roulette",fontWeight=FontWeight.SemiBold); Text("Spin for a random category.",color=Muted,fontSize=12.sp) }; Icon(Icons.Default.ArrowForward,null,tint=Muted,modifier=Modifier.size(19.dp)) } }
                 }
                 Tab.CATEGORIES -> {
                     Heading("Explore the world", "Real-world missions and creative alternatives.")
-                    NearbyAdventures(active==null&&!vm.busy){q->show(q);tab=Tab.QUESTS}
+                    DirectorPanel(p,quests,active==null&&!vm.busy&&p.campaignChoiceFrom==null){q->show(q);tab=Tab.QUESTS}
+                    NearbyAdventures(active==null&&!vm.busy&&p.campaignChoiceFrom==null,p.filters.place){q->show(q);tab=Tab.QUESTS}
                     DiscoveryJournal()
                     Category.entries.chunked(2).forEach { pair ->
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -277,14 +288,14 @@ private fun Sidequest(vm:SidequestViewModel,dynamic:Boolean,onDynamic:(Boolean)-
                     }
                     OutlinedButton(onClick={customOpen=true},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp),shape=RoundedCornerShape(18.dp)) { Icon(Icons.Default.Add,null); Spacer(Modifier.width(8.dp)); Text("Create a quest") }
                     Heading("Your quests", "Personal missions you can draw again later.")
-                    if(p.custom.isEmpty()) Text("No custom quests yet.",color=Muted) else p.custom.forEach { q -> Panel { Text(q.title,fontWeight=FontWeight.Bold); Text(q.description,color=Muted); Row { TextButton(onClick={ if(active==null){show(q);tab=Tab.QUESTS} }) { Text("View quest") }; TextButton(onClick={ if(!vm.busy && p.activeId!=q.id) { val redraw=vm.generating||p.displayedId==q.id;update(p.copy(custom=p.custom.filterNot{it.id==q.id},favorites=p.favorites-q.id,displayedId=if(p.displayedId==q.id)null else p.displayedId));if(redraw)draw(library=quests.filterNot{it.id==q.id}) } },enabled=p.activeId!=q.id) { Text("Delete") } } } }
+                    if(p.custom.isEmpty()) Text("No custom quests yet.",color=Muted) else p.custom.forEach { q -> Panel { Text(q.title,fontWeight=FontWeight.Bold); Text(q.description,color=Muted); Row { TextButton(onClick={ if(active==null&&p.campaignChoiceFrom==null){show(q);tab=Tab.QUESTS} }) { Text("View quest") }; TextButton(onClick={ if(!vm.busy && p.activeId!=q.id) { val redraw=vm.generating||p.displayedId==q.id;update(p.copy(custom=p.custom.filterNot{it.id==q.id},favorites=p.favorites-q.id,displayedId=if(p.displayedId==q.id)null else p.displayedId));if(redraw)draw(library=quests.filterNot{it.id==q.id}) } },enabled=p.activeId!=q.id) { Text("Delete") } } } }
                 }
                 Tab.HISTORY -> Unit
                 Tab.PROFILE -> {
                     PlayerProfile(p){id->if(id==null || id in Collectibles.earned(p))update(p.copy(equippedCollectible=id))}
                     AndroidSettings(p,dynamic,onDynamic)
                     OutlinedButton(onClick={NativeActions.share(context,"My Sidequest profile: Level "+QuestEngine.level(p.xp)+" · "+p.xp+" XP · "+Collectibles.earned(p).size+" collectibles")},modifier=Modifier.fillMaxWidth()){Text("Share profile recap")}
-                    Panel { Text("Offline by design",fontWeight=FontWeight.Bold); Text("${GameModes.totalCount} procedural variations · ${p.seen.size} discovered",color=Purple,fontSize=13.sp); Text("No account, ads or background location tracking. Your progress lives on this device. Nearby discovery is optional and online.",color=Muted); Text("Sidequest · v0.2.0",fontSize=12.sp,color=Muted) }
+                    Panel { Text("Offline by design",fontWeight=FontWeight.Bold); Text("${GameModes.totalCount} procedural variations · ${p.seen.size} discovered",color=Purple,fontSize=13.sp); Text("No account, ads or background location tracking. Your progress lives on this device. Nearby discovery is optional and online.",color=Muted); Text("Sidequest · v0.2.1",fontSize=12.sp,color=Muted) }
                     Panel{
                         Text("Local backup",fontWeight=FontWeight.Bold)
                         Text("Keep a private copy of your profile, quest history and collectibles before switching devices or reinstalling.",color=Muted,fontSize=13.sp)
@@ -316,7 +327,7 @@ private fun Sidequest(vm:SidequestViewModel,dynamic:Boolean,onDynamic:(Boolean)-
     }
 }
 @Composable private fun Panel(onClick: (() -> Unit)?=null, content: @Composable ColumnScope.()->Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Surface).border(1.dp,Outline,RoundedCornerShape(22.dp)).then(if(onClick!=null)Modifier.clickable(onClick=onClick) else Modifier).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
+    Column(Modifier.fillMaxWidth().clip(SidequestDesign.card).background(Surface).border(1.dp,Outline,SidequestDesign.card).then(if(onClick!=null)Modifier.clickable(onClick=onClick) else Modifier).padding(SidequestDesign.cardPadding),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
 }
 @Composable private fun Heading(title:String,subtitle:String){Column(verticalArrangement=Arrangement.spacedBy(4.dp)){Text(title,fontSize=30.sp,lineHeight=35.sp,letterSpacing=(-.8).sp,fontWeight=FontWeight.Bold);Text(subtitle,color=Muted,fontSize=14.sp)}}
 @Composable private fun Symbol(symbol:String){Box(Modifier.size(48.dp).background(Color(0xFF302448),RoundedCornerShape(15.dp)),contentAlignment=Alignment.Center){Text(symbol,color=Purple,fontSize=25.sp,fontWeight=FontWeight.Bold)}}
@@ -480,7 +491,7 @@ private fun categoryIcon(c: Category): ImageVector = when(c) {
 }
 
 @Composable private fun LibraryScreen(p:Progress,quests:List<Quest>,canOpen:Boolean,favoriteOnly:Boolean,onTab:(Boolean)->Unit,onOpen:(Quest)->Unit,onRemove:(Quest)->Unit){
-    val favorites=remember(p.favorites,quests){p.favorites.mapNotNull{id->quests.find{it.id==id}?:NearbyActivities.resolve(id)?:ExpeditionEngine.resolve(id)?:SmartQuestEngine.resolve(id)?:ProceduralEngine.resolve(id)}}
+    val favorites=remember(p.favorites,quests){p.favorites.mapNotNull{id->quests.find{it.id==id}?:Campaigns.resolve(id)?:NearbyActivities.resolve(id)?:ExpeditionEngine.resolve(id)?:SmartQuestEngine.resolve(id)?:ProceduralEngine.resolve(id)}}
     val formatter=remember{DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT)}
     LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(14.dp),contentPadding=PaddingValues(bottom=12.dp)){
         item{Heading("Your library","Keep the good ones.")}

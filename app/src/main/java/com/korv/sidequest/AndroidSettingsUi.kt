@@ -45,8 +45,8 @@ internal object NativeFeedback {
         notifyEnabled(granted)
         if(!granted)status="Notification permission declined."
     }
-    Surface(shape=RoundedCornerShape(22.dp),color=MaterialTheme.colorScheme.surface,modifier=Modifier.fillMaxWidth()){
-        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+    Surface(shape=SidequestDesign.card,color=MaterialTheme.colorScheme.surface,modifier=Modifier.fillMaxWidth()){
+        Column(Modifier.padding(SidequestDesign.cardPadding),verticalArrangement=Arrangement.spacedBy(SidequestDesign.space)){
             Text("Android integrations",fontSize=19.sp,fontWeight=FontWeight.Bold)
             SettingSwitch("Active quest notification","Private progress notification; no reminders or background tracking.",notifications){
                 if(it&&Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(c,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)permission.launch(Manifest.permission.POST_NOTIFICATIONS)

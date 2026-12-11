@@ -24,7 +24,9 @@ internal object NativeActions {
     const val EXPLORE="com.korv.sidequest.EXPLORE"
     const val ACTIVE="com.korv.sidequest.ACTIVE"
     const val PROFILE="com.korv.sidequest.PROFILE"
-    fun valid(action:String?)=action in listOf(QUICK,EXPLORE,ACTIVE,PROFILE)
+    const val WIDGET_PLAY="com.korv.sidequest.WIDGET_PLAY"
+    const val WIDGET_SHUFFLE="com.korv.sidequest.WIDGET_SHUFFLE"
+    fun valid(action:String?)=action in listOf(QUICK,EXPLORE,ACTIVE,PROFILE,WIDGET_PLAY)
     fun intent(context:Context,action:String)=Intent(context,MainActivity::class.java).setAction(action)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     fun pending(context:Context,action:String,request:Int)=PendingIntent.getActivity(context,request,intent(context,action),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -56,6 +58,17 @@ internal object NativeSurfaces{
     private const val CHANNEL="active_quest"
     private const val NOTICE=610
     private fun prefs(c:Context)=c.getSharedPreferences("sidequest-widget",Context.MODE_PRIVATE)
+    fun choosePreview(previous:String?,random:kotlin.random.Random=kotlin.random.Random.Default):Quest? =
+        ExpeditionEngine.draw(Filters(place=Place.INDOOR,maxMinutes=5,company=Company.SOLO,format=Format.SINGLE,supplies=Supplies.NONE),emptySet(),listOfNotNull(previous),previous,emptyMap(),random)
+    fun preview(c:Context):Quest?=ExpeditionEngine.resolve(prefs(c).getString("quickPreview",null))?.takeIf{it.place==Place.INDOOR&&it.minutes<=5&&it.company==Company.SOLO&&it.steps.isEmpty()}
+    fun shuffle(c:Context){
+        val previous=preview(c)?.id
+        val q=choosePreview(previous)?:return
+        prefs(c).edit().putString("quickPreview",q.id).apply()
+        val manager=AppWidgetManager.getInstance(c)
+        val ids=manager.getAppWidgetIds(ComponentName(c,QuickQuestWidget::class.java))
+        if(ids.isNotEmpty())manager.updateAppWidget(ids,views(c,QuickQuestWidget::class.java,read(c)))
+    }
     fun read(c:Context):NativeSnapshot{
         val p=prefs(c)
         return NativeSnapshot(p.getBoolean("active",false),p.getInt("done",0),p.getInt("total",0),p.getInt("level",1),p.getInt("xp",0),p.getInt("collectibles",0))
@@ -83,10 +96,20 @@ internal object NativeSurfaces{
         val (title,subtitle,action)=when(clazz){
             ActiveQuestWidget::class.java->Triple(if(s.active)"Adventure active" else "No active quest",if(s.active && s.total>0)"${s.done}/${s.total} objectives" else if(s.active)"Open your mission" else "Find something fun",NativeActions.ACTIVE)
             PlayerWidget::class.java->Triple("Level ${s.level}","${s.xp} XP · ${s.collectibles} collectibles",NativeActions.PROFILE)
-            else->Triple("Bored?","Tap for a quick quest",NativeActions.QUICK)
+            else->if(s.active)Triple("Adventure active","Resume your quest",NativeActions.ACTIVE)else preview(c)?.let{Triple(it.title,"${it.minutes} min · indoor quest",NativeActions.WIDGET_PLAY)}?:Triple("Bored?","Tap for a quick quest",NativeActions.QUICK)
         }
         v.setTextViewText(R.id.widget_title,title);v.setTextViewText(R.id.widget_subtitle,subtitle)
         v.setOnClickPendingIntent(R.id.widget_root,NativeActions.pending(c,action,action.hashCode()))
+        v.setTextViewText(R.id.widget_primary,if(clazz==PlayerWidget::class.java)"Profile" else if(s.active)"Resume" else "Open")
+        v.setOnClickPendingIntent(R.id.widget_primary,NativeActions.pending(c,action,action.hashCode()))
+        if(clazz==QuickQuestWidget::class.java&&!s.active){
+            v.setTextViewText(R.id.widget_secondary,"Shuffle")
+            val shuffle=PendingIntent.getBroadcast(c,741,Intent(c,QuickQuestWidget::class.java).setAction(NativeActions.WIDGET_SHUFFLE),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            v.setOnClickPendingIntent(R.id.widget_secondary,shuffle)
+        }else{
+            v.setTextViewText(R.id.widget_secondary,"Explore")
+            v.setOnClickPendingIntent(R.id.widget_secondary,NativeActions.pending(c,NativeActions.EXPLORE,742))
+        }
         return v
     }
     fun notice(c:Context,s:NativeSnapshot=read(c)){
@@ -107,7 +130,12 @@ open class SidequestWidget:AppWidgetProvider(){
         ids.forEach{manager.updateAppWidget(it,NativeSurfaces.views(context,javaClass,s))}
     }
 }
-class QuickQuestWidget:SidequestWidget()
+class QuickQuestWidget:SidequestWidget(){
+    override fun onReceive(context:Context,intent:Intent){
+        super.onReceive(context,intent)
+        if(intent.action==NativeActions.WIDGET_SHUFFLE&&!NativeSurfaces.read(context).active)runCatching{NativeSurfaces.shuffle(context)}
+    }
+}
 class ActiveQuestWidget:SidequestWidget()
 class PlayerWidget:SidequestWidget()
 class QuickQuestTile:TileService(){

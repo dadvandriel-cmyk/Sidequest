@@ -25,7 +25,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-@Composable internal fun NearbyAdventures(canStart:Boolean,onQuest:(Quest)->Unit){
+@Composable internal fun NearbyAdventures(canStart:Boolean,preferred:Place?,onQuest:(Quest)->Unit){
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     var results by remember{mutableStateOf<List<NearbyPlace>>(emptyList())}
@@ -34,6 +34,8 @@ import kotlinx.coroutines.launch
     var searched by remember{mutableStateOf(false)}
     var message by remember{mutableStateOf<String?>(null)}
     var kind by remember{mutableStateOf<NearbyKind?>(null)}
+    var freeOnly by remember{mutableStateOf(false)}
+    var limit by remember{mutableIntStateOf(8)}
     var job by remember{mutableStateOf<Job?>(null)}
     var lastRequest by remember{mutableLongStateOf(-60000L)}
     fun clear(){job?.cancel();job=null;results=emptyList();loading=false;searched=false;message=null;expanded=false}
@@ -63,8 +65,8 @@ import kotlinx.coroutines.launch
         lifecycle?.addObserver(observer)
         onDispose{lifecycle?.removeObserver(observer);job?.cancel()}
     }
-    Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface,modifier=Modifier.fillMaxWidth()){
-        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+    Surface(shape=SidequestDesign.card,color=MaterialTheme.colorScheme.surface,modifier=Modifier.fillMaxWidth()){
+        Column(Modifier.padding(SidequestDesign.cardPadding),verticalArrangement=Arrangement.spacedBy(SidequestDesign.space)){
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 Icon(Icons.Default.LocationOn,null,tint=MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f)){Text("Nearby adventures",fontWeight=FontWeight.Bold,fontSize=20.sp);Text("Discover public places and activity ideas",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}
@@ -89,17 +91,19 @@ import kotlinx.coroutines.launch
                         FilterChip(selected=kind==null,onClick={kind=null},label={Text("All")})
                         NearbyKind.entries.forEach{k->FilterChip(selected=kind==k,onClick={kind=k},label={Text(k.label)})}
                     }
-                    val shown=results.filter{kind==null||it.kind==kind}
+                    Row(verticalAlignment=Alignment.CenterVertically){Text("Explicitly free in map data",modifier=Modifier.weight(1f),fontSize=12.sp);Switch(freeOnly,{freeOnly=it;limit=8})}
+                    Text("Recommended by your indoor/outdoor preference and available map access tags; not distance-ranked.",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    val shown=NearbyActivities.ranked(results.filter{kind==null||it.kind==kind},preferred,freeOnly)
                     if(shown.isEmpty())Text("No places of this type found.",fontSize=12.sp)
-                    shown.take(12).forEach{place->
+                    shown.take(limit).forEach{place->
                         HorizontalDivider()
                         Text(place.name,fontWeight=FontWeight.SemiBold)
-                        Text(place.kind.label+" · access, hours and fees unverified",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(place.kind.label+if(place.knownFree)" · tagged free; verify access and hours" else " · verify access, hours and fees",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedButton(onClick={onQuest(NearbyActivities.quest(place.kind))},enabled=canStart,modifier=Modifier.fillMaxWidth()){
                             Icon(Icons.Default.Explore,null,modifier=Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text("Generate activity")
                         }
                     }
-                    if(shown.size>12)Text("Showing 12 suggestions from ${shown.size} results.",fontSize=12.sp)
+                    if(shown.size>limit)TextButton(onClick={limit+=8}){Text("Show more (${shown.size-limit})")}
                     Text("© OpenStreetMap contributors (ODbL) · openstreetmap.org/copyright",fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
