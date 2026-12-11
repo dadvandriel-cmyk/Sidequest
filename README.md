@@ -1,4 +1,16 @@
-# Sidequest v0.1.4
+# Sidequest v0.1.5
+
+## v0.1.5 — Game Modes
+- Play mode picker: Classic plus six new modes. Switch when no quest is active.
+- Quick Play: one-to-five-minute single quests, with six new micro quests.
+- Chaos Roulette: animated wheel selects an eligible category; reroll returns to the wheel.
+- Mystery Mode: reveals the objective only when requested. Review it before accepting; skip or reroll freely.
+- Adventure: three chapters with category choices between completions. Choices determine the next quest category, not a fully authored storyline. Skipping does not advance chapters.
+- Party: local, opt-in multiplayer activities with six new handcrafted party quests and existing social templates. No matchmaking or network.
+- Lazy: indoor-compatible, low-energy, solo, single quests. Mode constraints take precedence over conflicting ordinary filters.
+- The selected mode, mystery reveal state, and adventure chapter/choice are persisted locally. Switching modes resets ordinary filters and unfinished adventure progress, without deleting completed history, XP, or favorites.
+- 66,560 procedural variations plus 132 handcrafted quests. Added six mode regression tests. v0.1.4 Android CI passed; v0.1.5 build/device testing pending.
+
 
 ## v0.1.4 — Stats dashboard
 - 7-day, 30-day and all-time ranges; completed, XP earned, unique completed quests and active-day totals.
@@ -6,7 +18,7 @@
 - Most replayed quests and separate lifetime discovery/saved totals.
 - Existing history is the sole data source; no new tracking or permissions, no streaks or goals. Recorded timestamps indicate decisions, not actual duration. All-time charts use at most eight date buckets and 30-day charts use five-day buckets.
 - Added deterministic tests for empty history, local date boundaries, aggregation, skipped outcomes and all-time bucketing.
-- v0.1.3 CI succeeded; v0.1.4 CI and device UI testing pending.
+- v0.1.3 CI succeeded; v0.1.4 Android CI passed; device testing was not performed.
 
 ## v0.1.3 — Visual overhaul
 - A more expressive, illustrated quest card using native Compose drawing, with compact metadata, category icons and a dedicated reroll button.
@@ -43,7 +55,7 @@ Life has optional objectives. A private, offline Android app for finding fun thi
 
 ## Get an APK (GitHub Actions)
 1. Open **Actions → Build Sidequest APK → Run workflow** (pushes to main/master also trigger it).
-2. When the run succeeds, open it and download the **Sidequest-v0.1.4-APK** artifact. Extract its ZIP and install `app-debug.apk` on Android. Only allow installation from a source you trust.
+2. When the run succeeds, open it and download the **Sidequest-v0.1.5-APK** artifact. Extract its ZIP and install `app-debug.apk` on Android. Only allow installation from a source you trust.
 
 ## Build locally
 Install JDK 17, Android SDK platform 35, build tools 35.0.0, and Gradle 8.9. Open the project in Android Studio or run `gradle :app:testDebugUnitTest :app:assembleDebug` from the root with ANDROID_HOME configured. APK: `app/build/outputs/apk/debug/app-debug.apk`.

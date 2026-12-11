@@ -77,9 +77,9 @@ private enum class Tab(val label: String, val icon: ImageVector) { QUESTS("Play"
 @Composable
 private fun Sidequest(store: QuestStore) {
     var p by remember { mutableStateOf(store.load()) }
-    val quests = remember(p.custom) { store.builtIn + p.custom }
+    val quests = remember(p.custom) { store.builtIn + GameModes.bonusQuests + p.custom }
     fun resolve(id: String?): Quest? = quests.find { it.id == id } ?: ProceduralEngine.resolve(id)
-    val initial = remember { resolve(p.activeId) ?: resolve(p.displayedId) ?: ProceduralEngine.draw(quests,p.filters,p.seen,p.recent,null,p.ratings) }
+    val initial = remember { resolve(p.activeId) ?: if(p.adventureChoice || (p.mode==PlayMode.ROULETTE && p.displayedId==null)) null else resolve(p.displayedId) ?: GameModes.draw(quests,p.mode,if(p.mode==PlayMode.ADVENTURE) p.filters.copy(category=p.adventureCategory?:p.filters.category) else p.filters,p.seen,p.recent,null,p.ratings) }
     var currentId by remember { mutableStateOf(initial?.id) }
     val current = resolve(currentId)
     val active = resolve(p.activeId)
@@ -89,6 +89,7 @@ private fun Sidequest(store: QuestStore) {
     }
     var tab by remember { mutableStateOf(Tab.QUESTS) }
     var filterOpen by remember { mutableStateOf(false) }
+    var modeOpen by remember { mutableStateOf(false) }
     var customOpen by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
     var favoriteOnly by remember { mutableStateOf(false) }
@@ -98,26 +99,58 @@ private fun Sidequest(store: QuestStore) {
     fun update(next: Progress) { p = next; store.save(next) }
     fun show(q: Quest?) {
         currentId=q?.id
-        update(p.copy(displayedId=q?.id, seen=p.seen + listOfNotNull(q?.id)))
+        update(p.copy(displayedId=q?.id, seen=p.seen + listOfNotNull(q?.id), mode=PlayMode.CLASSIC, adventureStep=1, adventureChoice=false, mysteryRevealed=false))
     }
-    fun draw(f: Filters = p.filters, library: List<Quest> = store.builtIn + p.custom) {
+    fun draw(f: Filters = p.filters, library: List<Quest> = store.builtIn + GameModes.bonusQuests + p.custom, rouletteResult: Boolean = false) {
         val recent=(listOfNotNull(currentId)+p.recent).distinct().take(50)
-        val q=ProceduralEngine.draw(library,f,p.seen,recent,currentId,p.ratings)
+        val effective=if(p.mode==PlayMode.ADVENTURE) f.copy(category=p.adventureCategory?:f.category) else f
+        val q=if((p.mode==PlayMode.ROULETTE && !rouletteResult) || p.adventureChoice) null else GameModes.draw(library,p.mode,effective,p.seen,recent,currentId,p.ratings)
         currentId=q?.id
-        update(p.copy(displayedId=q?.id, seen=p.seen + listOfNotNull(q?.id), recent=recent))
+        update(p.copy(displayedId=q?.id, seen=p.seen + listOfNotNull(q?.id), recent=recent, mysteryRevealed=false))
     }
     fun roll() {
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         draw()
     }
-    fun applyFilters(f: Filters) { update(p.copy(filters=f)); if (p.activeId == null) draw(f); tab=Tab.QUESTS; filterOpen=false }
+    fun selectMode(mode:PlayMode) {
+        if(p.activeId!=null) return
+        if(p.mode==mode){modeOpen=false;return}
+        currentId=null
+        update(p.copy(mode=mode,filters=Filters(),displayedId=null,adventureStep=1,adventureChoice=false,mysteryRevealed=false,adventureCategory=null))
+        draw()
+        tab=Tab.QUESTS;modeOpen=false
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+    fun applyFilters(f: Filters) { update(p.copy(filters=f,adventureCategory=if(p.activeId==null && f.category!=p.filters.category) null else p.adventureCategory)); if (p.activeId == null) draw(f); tab=Tab.QUESTS; filterOpen=false }
+    fun pickCategory(c:Category){
+        if(p.activeId==null){currentId=null;update(p.copy(mode=PlayMode.CLASSIC,adventureStep=1,adventureChoice=false,mysteryRevealed=false,adventureCategory=null,displayedId=null));applyFilters(Filters(category=c))}
+        else tab=Tab.QUESTS
+    }
+    fun chooseAdventure(c:Category) {
+        if(p.mode!=PlayMode.ADVENTURE || !p.adventureChoice || p.activeId!=null)return
+        update(p.copy(adventureChoice=false,adventureCategory=c))
+        draw()
+    }
     fun finish(q: Quest, completed: Boolean) {
         if (p.activeId != q.id) return
         val reward = if (completed) q.xp else 0
         val record = Record(q.id,q.title,q.category,if(completed) "Completed" else "Skipped",reward,System.currentTimeMillis())
-        update(p.copy(xp=p.xp+reward,history=listOf(record)+p.history,recent=(listOf(q.id)+p.recent).distinct().take(50),activeId=null))
+        val advancing=p.mode==PlayMode.ADVENTURE && completed
+        val ended=advancing && p.adventureStep==GameModes.adventureLength
+        val choosing=advancing && !ended
+        update(p.copy(
+            xp=p.xp+reward,history=listOf(record)+p.history,recent=(listOf(q.id)+p.recent).distinct().take(50),
+            activeId=null,displayedId=null,mysteryRevealed=false,
+            adventureStep=if(ended)1 else if(choosing)p.adventureStep+1 else p.adventureStep,
+            adventureChoice=choosing,
+            adventureCategory=if(advancing)null else p.adventureCategory
+        ))
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        if (completed) scope.launch { snackbars.currentSnackbarData?.dismiss(); snackbars.showSnackbar("Quest complete! +$reward XP", duration = SnackbarDuration.Short) }
+        if(completed) scope.launch {
+            snackbars.currentSnackbarData?.dismiss()
+            snackbars.showSnackbar(if(ended) "Adventure complete! Three chapters finished." else "Quest complete! +$reward XP",duration=SnackbarDuration.Short)
+        }
+        if(choosing){currentId=null;return}
         draw()
     }
     fun toggleFavorite(q: Quest) { update(p.copy(favorites=if(q.id in p.favorites) p.favorites-q.id else p.favorites+q.id)) }
@@ -144,23 +177,35 @@ private fun Sidequest(store: QuestStore) {
                 when(screen) {
                 Tab.QUESTS -> {
                     Row(verticalAlignment=Alignment.CenterVertically) { Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) { Text(if(active!=null) "IN PLAY" else "BOREDOM MODE",color=Purple,fontSize=11.sp,fontWeight=FontWeight.SemiBold,letterSpacing=1.5.sp); Text(if(active!=null) "For the plot." else "Bored yet?",fontSize=34.sp,lineHeight=38.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1.5).sp) }; Surface(onClick={filterOpen=true},shape=RoundedCornerShape(16.dp),color=Elevated,modifier=Modifier.size(50.dp)) { Box(contentAlignment=Alignment.Center) { Icon(Icons.Default.Tune,"Quest filters",tint=Purple) } } }
-                    if (active==null) {
+                    ModeSelector(p.mode,active==null){modeOpen=true}
+                    if(p.mode==PlayMode.ADVENTURE) AdventureProgress(p.adventureStep)
+                    if (active==null && !p.adventureChoice && p.mode!=PlayMode.ROULETTE) {
                         FlowFilterRow(p.filters) { applyFilters(it) }
-                        val count=ProceduralEngine.count(p.filters)+ProceduralEngine.classicEligible(quests,p.filters).size
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) { Icon(Icons.Default.AllInclusive,null,tint=Muted,modifier=Modifier.size(16.dp)); Text("$count possible quests",fontSize=12.sp,color=Muted,modifier=Modifier.weight(1f)); if(p.filters.copy(category=null)!=Filters()) TextButton(onClick={applyFilters(Filters(category=p.filters.category))}) { Text("Clear filters",fontSize=12.sp) } }
+                        val effective=GameModes.filters(p.mode,if(p.mode==PlayMode.ADVENTURE) p.filters.copy(category=p.adventureCategory?:p.filters.category) else p.filters)
+                        val count=ProceduralEngine.count(effective)+ProceduralEngine.classicEligible(quests.filter{GameModes.modeAllows(it,p.mode)},effective).size
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) { Icon(Icons.Default.AllInclusive,null,tint=Muted,modifier=Modifier.size(16.dp)); Text(when(p.mode){PlayMode.PARTY->"Local play · invite a willing friend";PlayMode.QUICK->"1–5 minutes · $count quests";PlayMode.LAZY->"Indoor · low energy · solo";PlayMode.ADVENTURE->p.adventureCategory?.let{"Chapter choice: ${it.label}"}?:"$count possible quests";else->"$count possible quests"},fontSize=12.sp,color=Muted,modifier=Modifier.weight(1f)); if(p.filters.copy(category=null)!=Filters()) TextButton(onClick={applyFilters(Filters(category=p.filters.category))}) { Text("Clear filters",fontSize=12.sp) } }
                     }
+                    if(active==null && p.adventureChoice && p.mode==PlayMode.ADVENTURE){
+                        AdventureChoices(p.adventureStep,GameModes.nextAdventureOptions(quests,p.filters,p.history.firstOrNull()?.category),{chooseAdventure(it)},{selectMode(PlayMode.CLASSIC)})
+                    }else if(active==null && p.mode==PlayMode.ROULETTE && current==null){
+                        val options=remember(quests,p.filters){GameModes.available(quests,PlayMode.ROULETTE,p.filters)}
+                        key(options){ RouletteCard(options){c->if(p.mode==PlayMode.ROULETTE && p.activeId==null && c in GameModes.available(quests,PlayMode.ROULETTE,p.filters))draw(p.filters.copy(category=c),rouletteResult=true)} }
+                    }else if(active==null && p.mode==PlayMode.MYSTERY && current!=null && !p.mysteryRevealed){
+                        MysteryCard({update(p.copy(mysteryRevealed=true))},{roll()})
+                    }else{
                     val shown=active ?: current
                     AnimatedContent(targetState=shown,transitionSpec={ (fadeIn(tween(230))+slideInVertically(tween(280)){it/10}+scaleIn(tween(280),initialScale=.97f)) togetherWith (fadeOut(tween(110))+slideOutVertically(tween(170)){-it/12}+scaleOut(tween(170),targetScale=.98f)) },label="quest") { q ->
                         if(q==null) Panel { Text("No matching quests",fontWeight=FontWeight.Bold); Text("Try changing your filters.",color=Muted); TextButton(onClick={applyFilters(Filters())}) { Text("Reset filters") } }
                         else QuestCard(q,q.id in p.favorites,active?.id==q.id,{toggleFavorite(q)},{ if(p.activeId==null && currentId==q.id) update(p.copy(activeId=q.id)) },{finish(q,true)},{finish(q,false)},{if(currentId==q.id && p.activeId==null) roll()},{if(currentId==q.id || p.activeId==q.id) rate(q,it)})
                     }
-                    if(active==null) Surface(onClick={applyFilters(Filters())},shape=RoundedCornerShape(22.dp),color=Surface,modifier=Modifier.fillMaxWidth(),border=androidx.compose.foundation.BorderStroke(1.dp,Outline)) { Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)) { Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF2C2042)),contentAlignment=Alignment.Center) { Icon(Icons.Default.Shuffle,null,tint=Purple) }; Column(Modifier.weight(1f)) { Text("Chaos mode",fontWeight=FontWeight.SemiBold); Text("No filters. No expectations.",color=Muted,fontSize=12.sp) }; Icon(Icons.Default.ArrowForward,null,tint=Muted,modifier=Modifier.size(19.dp)) } }
+                    }
+                    if(active==null && p.mode==PlayMode.CLASSIC) Surface(onClick={selectMode(PlayMode.ROULETTE)},shape=RoundedCornerShape(22.dp),color=Surface,modifier=Modifier.fillMaxWidth(),border=androidx.compose.foundation.BorderStroke(1.dp,Outline)) { Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)) { Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF2C2042)),contentAlignment=Alignment.Center) { Icon(Icons.Default.Shuffle,null,tint=Purple) }; Column(Modifier.weight(1f)) { Text("Chaos Roulette",fontWeight=FontWeight.SemiBold); Text("Spin for a random category.",color=Muted,fontSize=12.sp) }; Icon(Icons.Default.ArrowForward,null,tint=Muted,modifier=Modifier.size(19.dp)) } }
                 }
                 Tab.CATEGORIES -> {
                     Heading("Pick your chaos", "Six different ways to kill boredom.")
                     Category.entries.chunked(2).forEach { pair ->
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                            pair.forEach { c -> CategoryTile(c,Modifier.weight(1f).fillMaxHeight()) { applyFilters(Filters(category=c)) } }
+                            pair.forEach { c -> CategoryTile(c,Modifier.weight(1f).fillMaxHeight()) { pickCategory(c) } }
                             if(pair.size==1) Spacer(Modifier.weight(1f))
                         }
                     }
@@ -184,7 +229,7 @@ private fun Sidequest(store: QuestStore) {
                     Heading("The collection", "Just for fun. No goals or streaks.")
                     LevelCard(p)
                     StatsDashboard(p)
-                    Panel { Text("Offline by design",fontWeight=FontWeight.Bold); Text("${ProceduralEngine.totalCount} procedural variations · ${p.seen.size} discovered",color=Purple,fontSize=13.sp); Text("No account, tracking, ads or internet permission. Your progress lives on this device.",color=Muted); Text("Sidequest · v0.1.4",fontSize=12.sp,color=Muted) }
+                    Panel { Text("Offline by design",fontWeight=FontWeight.Bold); Text("${ProceduralEngine.totalCount} procedural variations · ${p.seen.size} discovered",color=Purple,fontSize=13.sp); Text("No account, tracking, ads or internet permission. Your progress lives on this device.",color=Muted); Text("Sidequest · v0.1.5",fontSize=12.sp,color=Muted) }
                     OutlinedButton(onClick={confirmReset=true},modifier=Modifier.fillMaxWidth()) { Text("Reset progress") }
                 }
             }
@@ -193,6 +238,7 @@ private fun Sidequest(store: QuestStore) {
             }
         }
     }
+    if(modeOpen) ModeSheet(p.mode,{modeOpen=false},{selectMode(it)})
     if(filterOpen) FilterDialog(p.filters,{filterOpen=false},{applyFilters(it)})
     if(customOpen) CustomDialog({customOpen=false}) { q -> update(p.copy(custom=p.custom+q)); customOpen=false }
     if(confirmReset) AlertDialog(onDismissRequest={confirmReset=false},title={Text("Reset progress?")},text={Text("XP, history, favorites, preferences, seen quests and the active quest will be cleared. Your custom quests will stay.")},confirmButton={TextButton(onClick={update(Progress(custom=p.custom));currentId=null;draw(Filters());confirmReset=false}){Text("Reset")}},dismissButton={TextButton(onClick={confirmReset=false}){Text("Cancel")}})
