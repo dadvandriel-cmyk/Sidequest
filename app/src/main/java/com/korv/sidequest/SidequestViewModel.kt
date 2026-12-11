@@ -51,7 +51,7 @@ internal class SidequestViewModel(application:Application):AndroidViewModel(appl
                 val library=catalog+GameModes.bonusQuests+p.custom
                 val active=resolve(p.activeId,library)
                 val displayed=active ?: resolve(p.displayedId,library)
-                progress.value=p.copy(activeId=active?.id,displayedId=displayed?.id,seen=p.seen+listOfNotNull(displayed?.id))
+                progress.value=p.copy(activeId=active?.id,displayedId=displayed?.id,seen=p.seen+listOfNotNull(displayed?.id),checkedSteps=p.checkedSteps.filter{active!=null && it in active.steps.indices}.toSet())
                 ready=true
                 if(displayed==null && !p.adventureChoice && p.mode!=PlayMode.ROULETTE)draw()
                 else update(progress.value)
@@ -91,8 +91,14 @@ internal class SidequestViewModel(application:Application):AndroidViewModel(appl
         }
     }
     fun resolve(id:String?,library:List<Quest> = builtIn+GameModes.bonusQuests+progress.value.custom):Quest? =
-        library.find{it.id==id}?:SmartQuestEngine.resolve(id)?:ProceduralEngine.resolve(id)
-    fun accept(id:String){val p=progress.value;if(!busy&&!generating&&p.activeId==null&&p.displayedId==id&&resolve(id)!=null&&(p.mode!=PlayMode.MYSTERY||p.mysteryRevealed))update(p.copy(activeId=id))}
+        library.find{it.id==id}?:ExpeditionEngine.resolve(id)?:SmartQuestEngine.resolve(id)?:ProceduralEngine.resolve(id)
+    fun accept(id:String){val p=progress.value;if(!busy&&!generating&&p.activeId==null&&p.displayedId==id&&resolve(id)!=null&&(p.mode!=PlayMode.MYSTERY||p.mysteryRevealed))update(p.copy(activeId=id,checkedSteps=emptySet()))}
+    fun toggleStep(id:String,index:Int){
+        val p=progress.value
+        val q=resolve(id)
+        if(busy||p.activeId!=id||q==null||index !in q.steps.indices)return
+        update(p.copy(checkedSteps=if(index in p.checkedSteps)p.checkedSteps-index else p.checkedSteps+index))
+    }
     fun clearMessage(){message=null}
     fun exportTo(uri:Uri){
         if(!ready||busy)return
@@ -126,7 +132,7 @@ internal class SidequestViewModel(application:Application):AndroidViewModel(appl
                 val library=builtIn+GameModes.bonusQuests+decoded.custom
                 val active=resolve(decoded.activeId,library)
                 val shown=active?:resolve(decoded.displayedId,library)
-                val next=decoded.copy(activeId=active?.id,displayedId=shown?.id)
+                val next=decoded.copy(activeId=active?.id,displayedId=shown?.id,checkedSteps=decoded.checkedSteps.filter{active!=null && it in active.steps.indices}.toSet())
                 val done=CompletableDeferred<Boolean>()
                 enqueue(next,done)
                 check(done.await())

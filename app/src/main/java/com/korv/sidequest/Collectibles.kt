@@ -21,7 +21,10 @@ object Collectibles {
         Collectible("gen2","Remix crystal","✧","Complete a newly generated quest.",CollectibleRarity.COMMON,"Reality remixer"),
         Collectible("chain","Double feature","∞","Complete a two-part remix chain or an original quest chain.",CollectibleRarity.RARE,"Double feature"),
         Collectible("ten","Quest postcard","▣","Complete 10 different quests.",CollectibleRarity.RARE,"Postcard collector"),
-        Collectible("level5","Purple crown","♛","Reach level 5.",CollectibleRarity.EPIC,"Chaos royalty")
+        Collectible("level5","Purple crown","♛","Reach level 5.",CollectibleRarity.EPIC,"Chaos royalty"),
+        Collectible("fieldkit","Explorer patch","◇","Complete an outdoor expedition-engine mission.",CollectibleRarity.COMMON,"Field scout"),
+        Collectible("fieldjournal","Field journal","▤","Complete an outdoor three-stage expedition.",CollectibleRarity.RARE,"Trail archivist"),
+        Collectible("fieldvariety","Discovery map","✦","Complete outdoor missions from three different activity families.",CollectibleRarity.EPIC,"World explorer")
     )
     private val byCategory=mapOf(Category.RANDOM to "random",Category.FUN to "fun",Category.BULLSHIT to "bullshit",Category.ADVENTURE to "adventure",Category.GAMES to "games",Category.CREATIVE to "creative")
     private val byMode=mapOf(PlayMode.QUICK to "quick",PlayMode.ROULETTE to "roulette",PlayMode.MYSTERY to "mystery",PlayMode.PARTY to "party",PlayMode.LAZY to "lazy")
@@ -36,6 +39,10 @@ object Collectibles {
                 if(r.id.startsWith("gen2:"))add("gen2")
                 if((r.id.startsWith("gen2:") && r.id.split(':').size==5) || (r.id.startsWith("gen1:") && r.id.split(':').getOrNull(2)=="1"))add("chain")
             }
+            val field=done.mapNotNull{ExpeditionEngine.resolve(it.id)}.filter{it.place==Place.OUTDOOR}
+            if(field.isNotEmpty())add("fieldkit")
+            if(field.any{it.steps.size==3})add("fieldjournal")
+            if(field.mapNotNull{ExpeditionEngine.familyKey(it.id)}.distinct().size>=3)add("fieldvariety")
             if(done.map{it.category}.distinct().size==Category.entries.size)add("variety")
             if(done.map{it.id}.distinct().size>=10)add("ten")
             if(QuestEngine.level(p.xp)>=5)add("level5")

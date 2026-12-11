@@ -1,14 +1,17 @@
 package com.korv.sidequest
 
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.runner.RunWith
 import org.json.JSONObject
 import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Test
 
+@RunWith(AndroidJUnit4::class)
 class ProgressCodecTest {
     private val record=Record("gen2:auction:1","Auction",Category.RANDOM,"Completed",20,42,PlayMode.QUICK)
     private val custom=Quest("custom-1",Category.FUN,"Custom","Something fun",5,Place.INDOOR,Energy.LOW,custom=true)
-    private val profile=Progress(xp=20,history=listOf(record),favorites=setOf(record.id),seen=setOf(record.id),custom=listOf(custom),displayedId=record.id,equippedCollectible="first")
+    private val profile=Progress(xp=20,history=listOf(record),favorites=setOf(record.id),seen=setOf(record.id),custom=listOf(custom),displayedId=record.id,equippedCollectible="first",checkedSteps=setOf(0,2))
     @Test fun backupRoundTrip(){
         assertEquals(profile,ProgressCodec.decodeBackup(ProgressCodec.encode(profile)))
     }

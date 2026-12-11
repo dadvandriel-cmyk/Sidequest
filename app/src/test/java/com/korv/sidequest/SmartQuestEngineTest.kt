@@ -9,7 +9,7 @@ class SmartQuestEngineTest {
         assertEquals(36,SmartQuestEngine.familyCount)
         assertEquals(15552L,SmartQuestEngine.count(Filters(format=Format.SINGLE)))
         assertEquals(20901888L,SmartQuestEngine.count(Filters(format=Format.CHAIN)))
-        assertEquals(20984000L,GameModes.totalCount)
+        assertEquals(20984000L+ExpeditionEngine.totalCount,GameModes.totalCount)
         assertEquals(0L,SmartQuestEngine.count(Filters(format=Format.CLASSIC)))
     }
     @Test fun generatedIdsResolveAndAvoidExactDuplicates() {

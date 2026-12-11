@@ -26,7 +26,7 @@ class GameModesTest {
     @Test fun partyRequiresLocalSocialActivities() {
         val random=Random(9)
         repeat(200){
-            val q=draw(PlayMode.PARTY,Filters(company=Company.SOLO,place=Place.OUTDOOR,freeOnly=false),random)!!
+            val q=draw(PlayMode.PARTY,Filters(company=Company.SOLO,place=Place.INDOOR,freeOnly=false),random)!!
             assertEquals(Company.SOCIAL,q.company);assertNotEquals(Place.OUTDOOR,q.place);assertFalse(q.paid);assertFalse(q.custom)
         }
     }

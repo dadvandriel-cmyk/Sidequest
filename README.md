@@ -1,11 +1,20 @@
-# Sidequest v0.1.7
+# Sidequest v0.1.8
+
+## v0.1.8 — Real World Adventures
+- Real-world expedition generator (gen3): 37 activity families, including 31 outdoor and 6 indoor alternatives, 12,728 objective combinations. Outdoor choices favor actual observation, scavenger hunts, colors, shapes, scenery photography, public landmarks and willing-friend co-op. Three-stage expeditions use distinct targets; time and supply filters apply to the entire expedition.
+- Play screen has Outside / Inside / Either context controls. Outdoor missions are optional and only for familiar, permitted locations in safe conditions. No GPS, maps, location permission, route directions, stranger interaction, collecting public objects or photographing identifying details.
+- New quests support persistent objective checklists, saved in the SQLite profile and private backup. Check all objectives to complete an expedition, or skip freely. Existing quest IDs, favorites, mode history and unlocks remain compatible.
+- Party Mode supports outdoor co-op when selected explicitly; defaults to indoors. Three new explorer collectibles increase the collection to 21.
+- Six new JVM expedition tests; JSON codec tests moved to Android instrumentation to avoid the Maven dependency that failed with HTTP 429 in v0.1.7. Android tests compile in CI, but must be run on an emulator/device.
+- v0.1.7 CI failed dependency resolution; v0.1.8 CI/device verification pending. Stable signing remains optional and requires private configuration.
+
 
 ## v0.1.7 — Engineering & Reliability
 - Local SQLite database with transactional state, incremental history and seen-ID storage. Legacy SharedPreferences migrate once; the original save remains untouched. Invalid individual legacy records are skipped and reported. Unreadable root data is not silently reset.
 - Lifecycle-aware ViewModel, asynchronous initialization, background quest generation, serialized IO writes and visible retry states. Quest generation results are invalidated on mode/filter changes. History and saved quests render via LazyColumn.
 - Profile backup export/import using Android's system document picker. Imports validate version and record structure and replace current progress only after confirmation and successful transaction. JSON backups contain private activity data and should be kept private.
 - Mode-specific filter constraints are visible instead of silently selectable. No accounts, network permission, cloud features or changes to stable gen1/gen2 quest IDs.
-- Added seven JVM codec regression tests and two Android database instrumentation tests. CI compiles Android tests; execution requires an emulator/device. v0.1.6 CI passed; v0.1.7 validation pending.
+- Added seven JVM codec regression tests and two Android database instrumentation tests. CI compiles Android tests; execution requires an emulator/device. v0.1.6 CI passed; v0.1.7 CI failed resolving the JSON test dependency (HTTP 429); v0.1.8 moves those tests to Android instrumentation.
 - SQLiteOpenHelper was chosen for this release rather than Room to minimize dependency and migration risk.
 
 ### Stable APK signing
@@ -78,7 +87,7 @@ Life has optional objectives. A private, offline Android app for finding fun thi
 
 ## Get an APK (GitHub Actions)
 1. Open **Actions → Build Sidequest APK → Run workflow** (pushes to main/master also trigger it).
-2. When the run succeeds, open it and download the **Sidequest-v0.1.7-APK** artifact. Extract its ZIP and install `app-debug.apk` on Android. Only allow installation from a source you trust.
+2. When the run succeeds, open it and download the **Sidequest-v0.1.8-APK** artifact. Extract its ZIP and install `app-debug.apk` on Android. Only allow installation from a source you trust.
 
 ## Build locally
 Install JDK 17, Android SDK platform 35, build tools 35.0.0, and Gradle 8.9. Open the project in Android Studio or run `gradle :app:testDebugUnitTest :app:assembleDebug` from the root with ANDROID_HOME configured. APK: `app/build/outputs/apk/debug/app-debug.apk`.

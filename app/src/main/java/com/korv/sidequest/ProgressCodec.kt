@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 data class Record(val id: String, val title: String, val category: Category, val status: String, val xp: Int, val at: Long, val mode: PlayMode? = null, val adventureFinished: Boolean = false)
-data class Progress(val xp: Int = 0, val favorites: Set<String> = emptySet(), val history: List<Record> = emptyList(), val recent: List<String> = emptyList(), val custom: List<Quest> = emptyList(), val activeId: String? = null, val filters: Filters = Filters(), val seen: Set<String> = emptySet(), val ratings: Map<String,Int> = emptyMap(), val displayedId: String? = null, val mode: PlayMode = PlayMode.CLASSIC, val adventureStep: Int = 1, val adventureChoice: Boolean = false, val mysteryRevealed: Boolean = false, val adventureCategory: Category? = null, val equippedCollectible: String? = null)
+data class Progress(val xp: Int = 0, val favorites: Set<String> = emptySet(), val history: List<Record> = emptyList(), val recent: List<String> = emptyList(), val custom: List<Quest> = emptyList(), val activeId: String? = null, val filters: Filters = Filters(), val seen: Set<String> = emptySet(), val ratings: Map<String,Int> = emptyMap(), val displayedId: String? = null, val mode: PlayMode = PlayMode.CLASSIC, val adventureStep: Int = 1, val adventureChoice: Boolean = false, val mysteryRevealed: Boolean = false, val adventureCategory: Category? = null, val equippedCollectible: String? = null, val checkedSteps:Set<Int> = emptySet())
 
 internal data class DecodedProgress(val progress:Progress,val skipped:Int)
 internal object ProgressCodec {
@@ -37,7 +37,8 @@ internal object ProgressCodec {
             displayedId=id(o.optString("displayedId")),mode=enumOrNull<PlayMode>(o.optString("mode"))?:PlayMode.CLASSIC,
             adventureStep=o.optInt("adventureStep",1).coerceIn(1,GameModes.adventureLength),adventureChoice=o.optBoolean("adventureChoice"),
             mysteryRevealed=o.optBoolean("mysteryRevealed"),adventureCategory=enumOrNull<Category>(o.optString("adventureCategory")),
-            equippedCollectible=id(o.optString("equippedCollectible"))
+            equippedCollectible=id(o.optString("equippedCollectible")),
+            checkedSteps=(o.optJSONArray("checkedSteps")?:JSONArray()).let{a->(0 until a.length()).mapNotNull{(a.opt(it) as? Number)?.toInt()?.takeIf{n->n in 0..15}}.toSet()}
         ),skipped)
     }
     fun decodeBackup(raw:String):Progress {
@@ -57,7 +58,7 @@ internal object ProgressCodec {
     fun encode(p:Progress,full:Boolean=true):String{
         val f=p.filters
         val filters=JSONObject().put("category",f.category?.name?:"").put("place",f.place?.name?:"").put("minutes",f.maxMinutes?:0).put("energy",f.energy?.name?:"").put("company",f.company?.name?:"").put("freeOnly",f.freeOnly).put("mood",f.mood?.name?:"").put("format",f.format?.name?:"").put("supplies",f.supplies?.name?:"")
-        val o=JSONObject().put("schema",2).put("xp",p.xp).put("favorites",JSONArray(p.favorites.toList())).put("recent",JSONArray(p.recent)).put("custom",JSONArray(p.custom.map(::encodeQuest))).put("activeId",p.activeId?:"").put("filters",filters).put("ratings",JSONObject(p.ratings)).put("displayedId",p.displayedId?:"").put("mode",p.mode.name).put("adventureStep",p.adventureStep).put("adventureChoice",p.adventureChoice).put("mysteryRevealed",p.mysteryRevealed).put("adventureCategory",p.adventureCategory?.name?:"").put("equippedCollectible",p.equippedCollectible?:"")
+        val o=JSONObject().put("schema",2).put("xp",p.xp).put("favorites",JSONArray(p.favorites.toList())).put("recent",JSONArray(p.recent)).put("custom",JSONArray(p.custom.map(::encodeQuest))).put("activeId",p.activeId?:"").put("filters",filters).put("ratings",JSONObject(p.ratings)).put("displayedId",p.displayedId?:"").put("mode",p.mode.name).put("adventureStep",p.adventureStep).put("adventureChoice",p.adventureChoice).put("mysteryRevealed",p.mysteryRevealed).put("adventureCategory",p.adventureCategory?.name?:"").put("equippedCollectible",p.equippedCollectible?:"").put("checkedSteps",JSONArray(p.checkedSteps.toList()))
         if(full){o.put("history",JSONArray(p.history.map(::encodeRecord)));o.put("seen",JSONArray(p.seen.toList()))}
         return o.toString()
     }

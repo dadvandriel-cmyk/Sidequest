@@ -76,7 +76,7 @@ object ProceduralEngine {
         val chain = bits[2] == "1"
         return if(index in 0 until template.count()) template.quest(index,chain) else null
     }
-    fun preferenceKey(q: Quest): String = if(q.id.startsWith("gen2:")) SmartQuestEngine.preferenceKey(q) else if(q.id.startsWith("gen1:")) "template:"+q.id.split(':')[1] else "category:"+q.category.name
+    fun preferenceKey(q: Quest): String = if(q.id.startsWith("gen3:")) ExpeditionEngine.preferenceKey(q) else if(q.id.startsWith("gen2:")) SmartQuestEngine.preferenceKey(q) else if(q.id.startsWith("gen1:")) "template:"+q.id.split(':')[1] else "category:"+q.category.name
     private fun slots(f: Filters): List<Pair<Template,Boolean>> = templates.flatMap { t ->
         listOf(false,true).mapNotNull { chain ->
             if(f.format == Format.CLASSIC || (f.format == Format.SINGLE && chain) || (f.format == Format.CHAIN && !chain) ||

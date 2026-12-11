@@ -8,7 +8,7 @@ enum class PlayMode(val label:String,val detail:String) {
     ROULETTE("Chaos Roulette","Spin for a random category."),
     MYSTERY("Mystery Mode","Reveal a surprise, then choose whether to play."),
     ADVENTURE("Adventure Mode","Three quests connected by your choices."),
-    PARTY("Party Mode","Local challenges with someone who wants to join."),
+    PARTY("Party Mode","Indoor or outdoor missions with a willing friend."),
     LAZY("Lazy Mode","Low-energy fun without leaving your room.")
 }
 
@@ -32,34 +32,42 @@ object GameModes {
     fun filters(mode:PlayMode,base:Filters):Filters=when(mode){
         PlayMode.CLASSIC,PlayMode.ROULETTE,PlayMode.MYSTERY,PlayMode.ADVENTURE->base
         PlayMode.QUICK->base.copy(maxMinutes=minOf(base.maxMinutes?:5,5),format=Format.SINGLE)
-        PlayMode.PARTY->base.copy(company=Company.SOCIAL,freeOnly=true,place=Place.INDOOR)
+        PlayMode.PARTY->base.copy(company=Company.SOCIAL,freeOnly=true,place=if(base.place==Place.OUTDOOR)Place.OUTDOOR else Place.INDOOR)
         PlayMode.LAZY->base.copy(place=Place.INDOOR,energy=Energy.LOW,company=Company.SOLO,freeOnly=true,format=Format.SINGLE)
     }
     fun choices(base:Filters,previous:Category?):List<Category> =
         if(base.category!=null)listOf(base.category) else Category.entries.filter{it!=previous}.ifEmpty{Category.entries}
     fun modeAllows(q:Quest,mode:PlayMode):Boolean = when(mode){
-        PlayMode.PARTY->q.company==Company.SOCIAL && !q.custom && (q.id.startsWith("gen1:") || q.id.startsWith("gen2:") || q.id.startsWith("party-"))
+        PlayMode.PARTY->q.company==Company.SOCIAL && !q.custom && (q.id.startsWith("gen1:") || q.id.startsWith("gen2:") || q.id.startsWith("gen3:") || q.id.startsWith("party-"))
         PlayMode.LAZY->q.place!=Place.OUTDOOR && q.energy==Energy.LOW && q.company==Company.SOLO && !q.custom
         else->true
     }
-    val totalCount:Long get()=ProceduralEngine.totalCount.toLong()+SmartQuestEngine.totalCount
+    val totalCount:Long get()=ProceduralEngine.totalCount.toLong()+SmartQuestEngine.totalCount+ExpeditionEngine.totalCount
     fun count(library:List<Quest>,mode:PlayMode,base:Filters):Long {
         val f=filters(mode,base)
-        return SmartQuestEngine.count(f)+ProceduralEngine.count(f)+ProceduralEngine.classicEligible(library.filter{modeAllows(it,mode)},f).size
+        return ExpeditionEngine.count(f)+SmartQuestEngine.count(f)+ProceduralEngine.count(f)+ProceduralEngine.classicEligible(library.filter{modeAllows(it,mode)},f).size
     }
     fun draw(library:List<Quest>,mode:PlayMode,base:Filters,seen:Set<String>,recent:List<String>,current:String?,ratings:Map<String,Int>,random:Random=Random.Default):Quest? {
         val f=filters(mode,base)
         val allowed=library.filter{modeAllows(it,mode)}
         val freshQuick=allowed.filter{it.id.startsWith("quick-") && it.id !in seen && it.id!=current && QuestEngine.eligible(listOf(it),f).isNotEmpty()}
         if(mode==PlayMode.QUICK && f.supplies==null && freshQuick.isNotEmpty() && random.nextInt(3)==0) return freshQuick.random(random)
+        // Outdoor selection favors actual physical missions, not fictional prompts.
+        // An unspecified location prefers indoor expeditions; outside is always optional.
+        val expeditionFilters=if(f.place==null)f.copy(place=Place.INDOOR)else f
+        val preferExpedition=f.place==Place.OUTDOOR || random.nextInt(3)==0
+        if(preferExpedition)ExpeditionEngine.draw(expeditionFilters,seen,recent,current,ratings,random)?.takeIf{modeAllows(it,mode)}?.let{return it}
         // Keep the original engine and handcrafted content in rotation.
         if(f.format!=Format.CLASSIC && random.nextInt(5)!=0) {
             SmartQuestEngine.draw(f,seen,recent,current,ratings,random)?.takeIf{modeAllows(it,mode)}?.let{return it}
         }
         val q=ProceduralEngine.draw(allowed,f,seen,recent,current,ratings,random)?.takeIf{modeAllows(it,mode)}
         if(q!=null && q.id !in seen && q.id!=current)return q
-        return SmartQuestEngine.draw(f,seen,recent,current,ratings,random)?.takeIf{modeAllows(it,mode)} ?: q
+        return ExpeditionEngine.draw(expeditionFilters,seen,recent,current,ratings,random)?.takeIf{modeAllows(it,mode)}
+            ?: SmartQuestEngine.draw(f,seen,recent,current,ratings,random)?.takeIf{modeAllows(it,mode)} ?: q
             ?: SmartQuestEngine.draw(f,emptySet(),recent,current,ratings,random)?.takeIf{modeAllows(it,mode)}
+            ?: ExpeditionEngine.draw(expeditionFilters,emptySet(),recent,current,ratings,random)?.takeIf{modeAllows(it,mode)}
+            ?: ExpeditionEngine.draw(f,emptySet(),emptyList(),null,ratings,random)?.takeIf{modeAllows(it,mode)}
     }
     fun available(library:List<Quest>,mode:PlayMode,base:Filters):List<Category> =
         Category.entries.filter { c ->
